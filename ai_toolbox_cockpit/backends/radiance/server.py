@@ -149,7 +149,7 @@ class RadianceServerPanel(BackendServerPanel):
         decoding = self.query_one('#radiance-speculation', SearchableSelect)
         choice = self._speculation_choice or saved.get('speculation', 'bundled')
         decoding.set_options([('Disabled', 'baseline'),
-                              ({'mtp': 'MTP', 'dflash2': 'DFlash2'}[model.speculation], 'bundled')])
+                              ({'mtp': 'MTP', 'dflash2': 'DFlash2', 'dspark': 'DSpark'}[model.speculation], 'bundled')])
         decoding.value = choice if choice in {'baseline', 'bundled'} else 'bundled'
         self.speculation_changed()
         vision = self.query_one('#radiance-vision', SearchableSelect)

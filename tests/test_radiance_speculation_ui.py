@@ -214,3 +214,33 @@ def test_iq8r_native_profile_controls_and_start_generate_podman_config(tmp_path,
                 assert not app.query_one('#radiance-apikey-row').display
                 assert app.query_one('#radiance-draft-tokens', Input).value == '3'
     asyncio.run(check())
+
+
+def test_minicpm_dual_gpu_profile_shows_dspark_and_text_only_controls():
+    from types import SimpleNamespace
+    minicpm = 'radiance-minicpm5-2b-iq8r-5fdbcc99'
+    save_backend_settings('radiance', {'model': minicpm})
+    class TestApp(App):
+        active_platform_id = 'r9700'
+        toolbox_catalog = load_toolbox_catalog()
+        def compose(self):
+            yield RadianceServerPanel(id='panel')
+    async def check():
+        module = 'ai_toolbox_cockpit.backends.radiance.server'
+        with patch(module + '.detect_container_engines', return_value=[SimpleNamespace(value='podman')]):
+            app = TestApp()
+            async with app.run_test(size=(140, 60)) as pilot:
+                await pilot.pause()
+                assert app.query_one('#radiance-model', SearchableSelect).value == minicpm
+                profile = app.query_one('#radiance-profile', SearchableSelect)
+                assert [value for _, value in profile._options] == ['tp2-low-ram']
+                speculation = app.query_one('#radiance-speculation', SearchableSelect)
+                assert [label for label, _ in speculation._options] == ['Disabled', 'DSpark']
+                assert speculation.value == 'bundled'
+                assert app.query_one('#radiance-draft-tokens', Input).value == 'auto'
+                for key, value in [('tp', '2'), ('context', '131072'), ('sessions', '2')]:
+                    assert app.query_one(f'#radiance-{key}', Input).value == value
+                vision = app.query_one('#radiance-vision', SearchableSelect)
+                assert vision.value == 'disabled' and vision.disabled
+                assert app.query_one('#radiance-apikey-row').display
+    asyncio.run(check())

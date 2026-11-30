@@ -161,7 +161,7 @@ class RadianceModel:
             raise ValueError('Select a compatible single-file .rad model container.')
         if type(model.size_bytes) is not int or model.size_bytes <= 0:
             raise ValueError('Radiance models require an exact positive file size.')
-        if model.speculation not in {'mtp', 'dflash2'} or not valid_draft_tokens(model.draft_tokens):
+        if model.speculation not in {'mtp', 'dflash2', 'dspark'} or not valid_draft_tokens(model.draft_tokens):
             raise ValueError('Invalid bundled Radiance draft profile.')
         if isinstance(model.tensor_parallel, bool) or model.tensor_parallel not in {1, 2, 4}:
             raise ValueError('Invalid qualified Radiance GPU layout.')

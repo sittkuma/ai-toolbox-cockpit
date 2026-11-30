@@ -4430,6 +4430,44 @@
               "description": "Embeddings and vision tower in GPU memory to minimise host RAM. int8 KV cache."
             }
           ]
+        },
+        {
+          "id": "radiance-minicpm5-2b-iq8r-5fdbcc99",
+          "name": "MiniCPM5-2B IQ8R",
+          "repo": "StillDeadcode/minicpm5-2b-iq8r",
+          "revision": "5fdbcc99560829da68659bf4fa6cbf1f356ccfc1",
+          "directory": "minicpm5-2b-iq8r-5fdbcc99",
+          "filename": "minicpm5-2b-iq8r.rad",
+          "size_bytes": 3267162112,
+          "family": "minicpm5_2b",
+          "speculation": "dspark",
+          "draft_tokens": "auto",
+          "context_size": 131072,
+          "tensor_parallel": 2,
+          "vision": false,
+          "recommended": false,
+          "max_sessions": 8,
+          "default_profile": "tp2-low-ram",
+          "toolbox_ids": [
+            "r9700-radiance-rocm-10-1"
+          ],
+          "config_format": "native-yaml",
+          "kv_cache_dtype": "i8",
+          "served_model_name": "minicpm5-2b",
+          "serving_profiles": [
+            {
+              "id": "tp2-low-ram",
+              "name": "2 R9700 GPUs \u00b7 128K \u00b7 low host RAM",
+              "tensor_parallel": 2,
+              "max_sessions": 8,
+              "default_sessions": 2,
+              "context_size": 131072,
+              "embedding_placement": "vram",
+              "gpu_headroom_mib": 160,
+              "load_timeout_s": 600,
+              "description": "Embeddings in GPU memory to minimise host RAM. int8 KV cache."
+            }
+          ]
         }
       ]
     },

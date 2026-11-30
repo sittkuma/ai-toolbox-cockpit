@@ -1866,7 +1866,7 @@
       "image": "docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1",
       "channel": "experimental",
       "maturity": "experimental",
-      "description": "Radiance 2.1.0, ROCm 10.1 and stock compiler for R9700. Qwen3.8-Flash-Next IQR-V4 with MTP on four GPUs; Qwen3.8-27B IQ8R with DFlash2 on two GPUs.",
+      "description": "Radiance 2.1.0, ROCm 10.1 and stock compiler for R9700. Qwen3.8-Flash-Next IQR-V4 with MTP on four GPUs; Qwen3.8-27B IQ8R with DFlash2 and MiniCPM5-2B IQ8R with DSpark on two GPUs.",
       "runtime_profile": "amd-rocm",
       "toolbox_compatible": true,
       "features": {

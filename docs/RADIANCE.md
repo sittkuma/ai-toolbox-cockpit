@@ -4,15 +4,17 @@ Select **AMD Radeon AI PRO R9700 → Radiance** in Toolboxes and install or upda
 
 ## Model
 
-Two models are available:
+Three models are available:
 
 - **Qwen3.8-Flash-Next IQR-V4** on four R9700 GPUs, with exact inter-GPU transport, i8 KV cache and native MTP speculative decoding.
 - **Qwen3.8-27B IQ8R** on two R9700 GPUs, with i8 KV cache and DFlash2 speculative decoding. See [Qwen3.8-27B IQ8R on two R9700s](#qwen38-27b-iq8r-on-two-r9700s).
+- **MiniCPM5-2B IQ8R** on two R9700 GPUs, with i8 KV cache and DSpark speculative decoding. See [MiniCPM5-2B IQ8R on two R9700s](#minicpm5-2b-iq8r-on-two-r9700s).
 
 | Artifact | Download | Pinned revision |
 | --- | ---: | --- |
 | [qwen3.8-next-flash-iqr-v4.rad](https://huggingface.co/StillDeadcode/qwen3.8-next-flash-iqr-v4) | 121,678,372,864 bytes | `679c943216e5a33da5f458b5da378586219e874b` |
 | [qwen3.8-27b-iq8r-dflash.rad](https://huggingface.co/StillDeadcode/qwen3.8-27b-iq8r-dflash) | 30,876,340,224 bytes | `c127a34140e4cbc5c7c1a1925810f323b3f10920` |
+| [minicpm5-2b-iq8r.rad](https://huggingface.co/StillDeadcode/minicpm5-2b-iq8r) | 3,267,162,112 bytes | `5fdbcc99560829da68659bf4fa6cbf1f356ccfc1` |
 
 The `.rad` file includes the tokenizer, draft tensors and vision tower. Model Manager downloads into `~/models/radiance`; **Download / Repair** uses the saved Hugging Face authentication and **Scan Local** checks the complete file size. Acquisition integrity comes from the Hugging Face client. A complete file can also sit directly in the selected models directory.
 
@@ -103,3 +105,40 @@ podman run --rm -it --name radiance-server \
 ```
 
 The API model ID is `qwen3.8-27b`.
+
+## MiniCPM5-2B IQ8R on two R9700s
+
+The [MiniCPM5-2B IQ8R container](https://huggingface.co/StillDeadcode/minicpm5-2b-iq8r/blob/5fdbcc99560829da68659bf4fa6cbf1f356ccfc1/README.md) is a 2.5B-parameter text model with an int8 W8A8 trunk and a bundled DSpark drafter. It needs a Radiance build newer than 1.17.0; the `radiance-rocm-10.1` image (Radiance 2.1.0) qualifies. Select it in Server Mode as **MiniCPM5-2B IQ8R**.
+
+| Profile | Context tokens | Concurrent requests | Placement |
+| --- | ---: | ---: | --- |
+| 2 R9700 GPUs · 128K · low host RAM | 131,072 | 2 by default; up to 8 | Weights, embeddings and i8 KV cache in GPU memory |
+
+The model owner publishes 131,072 trained tokens and reports building and testing the container on one and two R9700s; the published speed figures are for one card. Cockpit offers only the two-GPU layout for this model. The profile has not been tested by Cockpit. Larger explicit context values are passed to Radiance unchanged.
+
+The profile uses the same host-memory settings as Qwen3.8-27B IQ8R: embeddings in GPU memory, 160 MiB GPU headroom and a 600-second load timeout. The model has no vision tower, so **Image input** is disabled. **Draft tokens** defaults to `auto`; enter 1–16 to set it, or choose **Disabled** under **Speculative decoding**. **API key** works as described for Qwen3.8-27B IQ8R.
+
+Generated configuration:
+
+```yaml
+server:
+  host: 0.0.0.0
+  port: 18890
+memory:
+  gpu-headroom-mib: 160
+scheduler:
+  load-timeout: 600s
+models:
+  minicpm5-2b:
+    model: /models/minicpm5-2b-iq8r.rad
+    tp: 2
+    max-num-seqs: 2
+    max-model-len: 131072
+    kv-cache-dtype: i8
+    embedding-placement: vram
+    max-num-batched-tokens: 2048
+```
+
+To launch it without Cockpit, use the Qwen3.8-27B manual command with `MODEL` set to `$HOME/models/radiance/minicpm5-2b-iq8r-5fdbcc99/minicpm5-2b-iq8r.rad` and the mount target `/models/minicpm5-2b-iq8r.rad`.
+
+The API model ID is `minicpm5-2b`.

@@ -69,7 +69,7 @@ def build_radiance_config(*, model: RadianceModel, profile: RadianceServingProfi
     served['max-num-batched-tokens'] = max_batched_tokens
     if depth != 'auto':
         served['num-speculative-tokens'] = depth
-    if not vision_enabled:
+    if model.vision and not vision_enabled:
         served['mm-max-patches'] = 0
     if thinking_effort != 'auto':
         served['reasoning-effort'] = thinking_effort

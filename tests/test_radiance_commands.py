@@ -165,7 +165,8 @@ def test_catalogue_replaces_legacy_models_with_exact_qualified_iqrv4():
     from ai_toolbox_cockpit.backends.radiance.model_manager import load_models
     models = load_models()
     assert [model.id for model in models] == ['radiance-qwen38-flash-iqrv4-679c9432',
-                                              'radiance-qwen38-27b-iq8r-dflash-c127a341']
+                                              'radiance-qwen38-27b-iq8r-dflash-c127a341',
+                                              'radiance-minicpm5-2b-iq8r-5fdbcc99']
     model = models[0]
     assert model.revision == '679c943216e5a33da5f458b5da378586219e874b'
     assert model.size_bytes == 121678372864
@@ -424,3 +425,52 @@ def test_native_config_profile_fields_validate(model, field, value):
 def test_served_model_name_is_a_safe_config_key(model, name):
     with pytest.raises(ValueError, match='served model name'):
         RadianceModel.from_entry(dict(vars(model), served_model_name=name))
+
+
+MINICPM_ID = 'radiance-minicpm5-2b-iq8r-5fdbcc99'
+
+
+def test_minicpm_catalogue_record_offers_only_the_dual_gpu_profile():
+    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
+    model = get_model(MINICPM_ID)
+    assert (model.repo, model.revision, model.filename, model.size_bytes) == (
+        'StillDeadcode/minicpm5-2b-iq8r', '5fdbcc99560829da68659bf4fa6cbf1f356ccfc1',
+        'minicpm5-2b-iq8r.rad', 3267162112)
+    assert (model.speculation, model.draft_tokens, model.vision, model.config_format) == (
+        'dspark', 'auto', False, 'native-yaml')
+    assert [profile.id for profile in model.available_profiles()] == ['tp2-low-ram']
+    assert all(profile.tensor_parallel == 2 for profile in model.available_profiles())
+
+
+def test_minicpm_generates_dual_gpu_low_ram_config(tmp_path):
+    from dataclasses import replace
+    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
+    model = replace(get_model(MINICPM_ID), size_bytes=4)
+    target = tmp_path / model.filename
+    target.write_bytes(b'test')
+    cmd = build_server_cmd(engine='podman', image='docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1',
+                           engine_args=[], platform_id='r9700', model=model, model_path=target,
+                           port=18890, speculation='dspark', vision_enabled=False)
+    assert cmd[-1] == """server:
+  host: 0.0.0.0
+  port: 18890
+memory:
+  gpu-headroom-mib: 160
+scheduler:
+  load-timeout: 600s
+models:
+  minicpm5-2b:
+    model: /models/minicpm5-2b-iq8r.rad
+    tp: 2
+    max-num-seqs: 2
+    max-model-len: 131072
+    kv-cache-dtype: i8
+    embedding-placement: vram
+    max-num-batched-tokens: 2048
+"""
+    with pytest.raises(ValueError):
+        build_server_cmd(engine='podman', image='example/radiance:test', engine_args=[],
+                         platform_id='r9700', model=model, model_path=target, tensor_parallel=1)
+    with pytest.raises(ValueError, match='Image input'):
+        build_server_cmd(engine='podman', image='example/radiance:test', engine_args=[],
+                         platform_id='r9700', model=model, model_path=target, vision_enabled=True)
