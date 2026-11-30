@@ -154,3 +154,63 @@ def test_version_selection_follows_model_and_missing_matching_image_disables_sta
                 assert image.value == ''
                 assert app.query_one('#radiance-start', Button).disabled
     asyncio.run(check())
+
+
+@pytest.mark.parametrize('key_set', [False, True])
+def test_iq8r_native_profile_controls_and_start_generate_podman_config(tmp_path, key_set):
+    from types import SimpleNamespace
+    from textual.widgets import Static
+    iq8r = 'radiance-qwen38-27b-iq8r-dflash-c127a341'
+    flash = 'radiance-qwen38-flash-iqrv4-679c9432'
+    target = tmp_path / 'qwen3.8-27b-iq8r-dflash.rad'
+    save_backend_settings('radiance', {'model': iq8r})
+    pushed = []
+    class TestApp(App):
+        active_platform_id = 'r9700'
+        toolbox_catalog = load_toolbox_catalog()
+        def compose(self):
+            yield RadianceServerPanel(id='panel')
+    async def check():
+        module = 'ai_toolbox_cockpit.backends.radiance.server'
+        environment = {'RADIANCE_API_KEY': 'test-secret'} if key_set else {}
+        with patch(module + '.detect_container_engines', return_value=[SimpleNamespace(value='podman')]), \
+             patch(module + '.resolved_path', return_value=target), \
+             patch(module + '.build_server_cmd', side_effect=lambda **kw: ['podman', 'run', repr(kw)]) as build, \
+             patch.dict('os.environ', environment, clear=False):
+            if not key_set:
+                import os
+                os.environ.pop('RADIANCE_API_KEY', None)
+            app = TestApp()
+            async with app.run_test(size=(140, 60)) as pilot:
+                await pilot.pause()
+                panel = app.query_one('#panel', RadianceServerPanel)
+                assert app.query_one('#radiance-model', SearchableSelect).value == iq8r
+                assert app.query_one('#radiance-profile', SearchableSelect).value == 'tp2-low-ram'
+                assert app.query_one('#radiance-speculation', SearchableSelect).value == 'bundled'
+                assert app.query_one('#radiance-draft-tokens', Input).value == 'auto'
+                assert 'Model default: auto' in str(app.query_one('#radiance-draft-help', Static).render())
+                for key, value in [('tp', '2'), ('context', '256000'), ('sessions', '2')]:
+                    assert app.query_one(f'#radiance-{key}', Input).value == value
+                assert not app.query_one('#radiance-sessions', Input).disabled
+                assert app.query_one('#radiance-apikey-row').display
+                assert not app.query_one('#radiance-scaling').display
+                apikey = app.query_one('#radiance-apikey', SearchableSelect)
+                assert apikey.value == ('env' if key_set else 'off')
+                app.push_screen = lambda screen, callback=None: pushed.append(screen)
+                apikey.value = 'env'
+                await pilot.pause()
+                panel.start()
+                if key_set:
+                    kwargs = build.call_args.kwargs
+                    assert kwargs['api_key_env'] == 'RADIANCE_API_KEY'
+                    assert kwargs['draft_tokens'] == 'auto'
+                    assert (kwargs['context_size'], kwargs['sessions'], kwargs['tensor_parallel']) == (256000, 2, 2)
+                    assert kwargs['image'] == 'docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1'
+                    assert pushed and 'test-secret' not in pushed[0].message
+                else:
+                    assert not build.called and not pushed
+                app.query_one('#radiance-model', SearchableSelect).value = flash
+                await pilot.pause()
+                assert not app.query_one('#radiance-apikey-row').display
+                assert app.query_one('#radiance-draft-tokens', Input).value == '3'
+    asyncio.run(check())

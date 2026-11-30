@@ -1,18 +1,24 @@
-# Radiance on four R9700s
+# Radiance on R9700
 
 Select **AMD Radeon AI PRO R9700 → Radiance** in Toolboxes and install or update the ROCm 10.1 image. Radiance 2.1 uses native YAML configuration; Cockpit generates and checks it before starting the server.
 
 ## Model
 
-The current model is **Qwen3.8-Flash-Next IQR-V4** on four R9700 GPUs, with exact inter-GPU transport, i8 KV cache and native MTP speculative decoding.
+Two models are available:
+
+- **Qwen3.8-Flash-Next IQR-V4** on four R9700 GPUs, with exact inter-GPU transport, i8 KV cache and native MTP speculative decoding.
+- **Qwen3.8-27B IQ8R** on two R9700 GPUs, with i8 KV cache and DFlash2 speculative decoding. See [Qwen3.8-27B IQ8R on two R9700s](#qwen38-27b-iq8r-on-two-r9700s).
 
 | Artifact | Download | Pinned revision |
 | --- | ---: | --- |
 | [qwen3.8-next-flash-iqr-v4.rad](https://huggingface.co/StillDeadcode/qwen3.8-next-flash-iqr-v4) | 121,678,372,864 bytes | `679c943216e5a33da5f458b5da378586219e874b` |
+| [qwen3.8-27b-iq8r-dflash.rad](https://huggingface.co/StillDeadcode/qwen3.8-27b-iq8r-dflash) | 30,876,340,224 bytes | `c127a34140e4cbc5c7c1a1925810f323b3f10920` |
 
 The `.rad` file includes the tokenizer, draft tensors and vision tower. Model Manager downloads into `~/models/radiance`; **Download / Repair** uses the saved Hugging Face authentication and **Scan Local** checks the complete file size. Acquisition integrity comes from the Hugging Face client. A complete file can also sit directly in the selected models directory.
 
 ## Serving profiles
+
+Qwen3.8-Flash-Next IQR-V4:
 
 | Profile | Context tokens | Concurrent requests | Placement |
 | --- | ---: | ---: | --- |
@@ -41,3 +47,59 @@ Choose the model and **Serving profile** in Server Mode. **Concurrent requests**
 The [R9700 toolbox guide](https://github.com/kyuz0/amd-r9700-ai-toolboxes/blob/main/docs/radiance-rocm-10.1.md) provides the exact source revision, launch examples, paired performance measurements and build workflow.
 
 The API model ID for the IQR-V4 profiles is `radiance-qwen38-flash-iqrv4-679c9432`.
+
+## Qwen3.8-27B IQ8R on two R9700s
+
+The [IQ8R DFlash2 container](https://huggingface.co/StillDeadcode/qwen3.8-27b-iq8r-dflash/blob/c127a34140e4cbc5c7c1a1925810f323b3f10920/README.md) has an int8 W8A8 trunk, a bundled DFlash2 drafter and the vision tower. It needs a Radiance build newer than 1.17.0; the `radiance-rocm-10.1` image (Radiance 2.1.0) qualifies. Select it in Server Mode as **Qwen3.8-27B IQ8R**.
+
+| Profile | Context tokens | Concurrent requests | Placement |
+| --- | ---: | ---: | --- |
+| 2 R9700 GPUs · 256K · low host RAM | 256,000 | 2 by default; up to 8 | Weights, embeddings, vision tower and i8 KV cache in GPU memory |
+
+The model owner publishes 262,144 trained tokens and reports testing 200K context with eight sequences, DFlash2 and the i8 cache on two R9700s. The profile's 256,000-token default and two configured slots follow this project's requested configuration and have not been tested by Cockpit. Larger explicit values are passed to Radiance unchanged.
+
+To keep host memory low, the profile places token embeddings and the vision tower in GPU memory, keeps 160 MiB of GPU headroom and sets a 600-second load timeout. No n-gram table or host checkpoint budget is configured.
+
+**Draft tokens** defaults to `auto`, which lets Radiance choose the drafter depth. Enter 1–16 to set it, or choose **Disabled** under **Speculative decoding**.
+
+**API key** set to **From RADIANCE_API_KEY** passes the variable into the container and adds `api-key-env: RADIANCE_API_KEY` to the configuration. Export the variable before starting Cockpit. The key value does not appear in the command.
+
+Cockpit writes this Radiance configuration inside the container, checks it with `radiance --config … --check`, then starts the server:
+
+```yaml
+server:
+  host: 0.0.0.0
+  port: 18890
+  api-key-env: RADIANCE_API_KEY
+memory:
+  gpu-headroom-mib: 160
+scheduler:
+  load-timeout: 600s
+models:
+  qwen3.8-27b:
+    model: /models/qwen3.8-27b-iq8r-dflash.rad
+    tp: 2
+    max-num-seqs: 2
+    max-model-len: 256000
+    kv-cache-dtype: i8
+    embedding-placement: vram
+    vision-tower-placement: vram
+    max-num-batched-tokens: 2048
+```
+
+To launch without Cockpit, save the configuration above as `radiance.yaml`. Remove the `api-key-env` line if you do not use an API key. Then run:
+
+```bash
+MODEL="$HOME/models/radiance/qwen38-27b-iq8r-dflash-c127a341/qwen3.8-27b-iq8r-dflash.rad"
+podman run --rm -it --name radiance-server \
+  --device /dev/kfd --device /dev/dri --group-add keep-groups \
+  --security-opt seccomp=unconfined --security-opt label=disable --userns=keep-id \
+  -p 127.0.0.1:18890:18890 \
+  -v "$MODEL:/models/qwen3.8-27b-iq8r-dflash.rad:ro" \
+  -v "$PWD/radiance.yaml:/config/radiance.yaml:ro" \
+  -e RADIANCE_API_KEY \
+  docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1 \
+  bash -c 'radiance --config /config/radiance.yaml --check && exec radiance --config /config/radiance.yaml'
+```
+
+The API model ID is `qwen3.8-27b`.

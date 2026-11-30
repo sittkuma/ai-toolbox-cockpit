@@ -1,4 +1,5 @@
 """Radiance server controls and reviewed launch preview."""
+import os
 import shlex
 from pathlib import Path
 
@@ -13,14 +14,14 @@ from ai_toolbox_cockpit.runtime.server_process import run_foreground_server
 from ai_toolbox_cockpit.settings import get_backend_settings, save_backend_settings
 from ai_toolbox_cockpit.widgets import ConfirmModal, SearchableSelect
 from .model_manager import get_model, get_models_dir, load_models, model_status, resolved_path, save_models_dir
-from .server_runner import CONTAINER_NAME, build_server_cmd
+from .server_runner import API_KEY_ENV, CONTAINER_NAME, build_server_cmd
 
 
 class RadianceServerPanel(BackendServerPanel):
     backend_label = 'Radiance'
     DEFAULT_CSS = '''
     RadianceServerPanel .inline-row .inline-label { width: 23; }
-    #radiance-draft-tokens { width: 8; }
+    #radiance-draft-tokens { width: 10; }
     #radiance-draft-tokens:disabled { color: #8f969e; background: #171a1d; }
     #radiance-draft-tokens-label.-disabled { color: #8f969e; }
     #radiance-draft-help { height: auto; margin: 0 1 1 25; }
@@ -47,8 +48,9 @@ class RadianceServerPanel(BackendServerPanel):
             for key, label in [('engine', 'Container engine'), ('image', 'Toolbox image'),
                                ('model', 'Native model'), ('profile', 'Serving profile'),
                                ('speculation', 'Speculative decoding'),
-                               ('thinking', 'Thinking effort'), ('vision', 'Image input')]:
-                with Horizontal(classes='inline-row'):
+                               ('thinking', 'Thinking effort'), ('vision', 'Image input'),
+                               ('apikey', 'API key')]:
+                with Horizontal(classes='inline-row', id=f'radiance-{key}-row'):
                     yield Label(label, classes='inline-label', id=f'radiance-{key}-label')
                     yield SearchableSelect(f'Select {label.lower()}', id=f'radiance-{key}')
                 if key == 'speculation':
@@ -78,7 +80,7 @@ class RadianceServerPanel(BackendServerPanel):
         # App CSS overrides DEFAULT_CSS; these dimensions define the panel layout.
         for label in self.query('.inline-label'):
             label.styles.width = 23
-        self.query_one('#radiance-draft-tokens', Input).styles.width = 8
+        self.query_one('#radiance-draft-tokens', Input).styles.width = 10
         self.query_one('#radiance-draft-help').styles.margin = (0, 1, 1, 25)
         saved = get_backend_settings('radiance')
         engines = [(item.value, item.value) for item in detect_container_engines()]
@@ -87,7 +89,9 @@ class RadianceServerPanel(BackendServerPanel):
         control.value = saved.get('engine') if saved.get('engine') in dict(engines) else (engines[0][1] if engines else '')
         for key, options, default in [
             ('thinking', [('Model default', 'auto'), ('Disabled', 'none'), ('Low', 'low'), ('Medium', 'medium'), ('Extra high', 'xhigh')], 'auto'),
-            ('vision', [('Enabled', 'enabled'), ('Disabled', 'disabled')], 'enabled')]:
+            ('vision', [('Enabled', 'enabled'), ('Disabled', 'disabled')], 'enabled'),
+            ('apikey', [('Not required', 'off'), (f'From {API_KEY_ENV}', 'env')],
+             'env' if os.environ.get(API_KEY_ENV) else 'off')]:
             control = self.query_one(f'#radiance-{key}', SearchableSelect)
             control.set_options(options)
             control.value = saved.get(key, default)
@@ -172,8 +176,9 @@ class RadianceServerPanel(BackendServerPanel):
         self.query_one('#radiance-draft-default', Button).disabled = choice == 'baseline'
         self.query_one('#radiance-draft-tokens-label').set_class(choice == 'baseline', '-disabled')
         model = get_model(self.query_one('#radiance-model', SearchableSelect).value)
+        allowed = '1–16 or auto' if model.draft_tokens == 'auto' else '1–16'
         self.query_one('#radiance-draft-help', Static).update('Speculative decoding is disabled.' if choice == 'baseline'
-            else f'Tokens proposed per step (1–16). Model default: {model.draft_tokens}.')
+            else f'Tokens proposed per step ({allowed}). Model default: {model.draft_tokens}.')
 
     @on(Button.Pressed, '#radiance-draft-default')
     def reset_draft_tokens(self):
@@ -218,6 +223,7 @@ class RadianceServerPanel(BackendServerPanel):
         self.query_one('#radiance-sessions', Input).disabled = profile.max_sessions == 1
         for selector in ('#radiance-scaling', '#radiance-scaling-label', '#radiance-scaling-default'):
             self.query_one(selector).display = model.config_format == 'yaml'
+        self.query_one('#radiance-apikey-row').display = model.config_format == 'native-yaml'
         summary = self.query_one('#radiance-profile-summary', Static)
         summary.update(profile.description)
         summary.display = bool(profile.description)
@@ -262,14 +268,25 @@ class RadianceServerPanel(BackendServerPanel):
             if not values['directory']:
                 raise ValueError('Enter a model directory.')
             selections = {key: self.query_one(f'#radiance-{key}', SearchableSelect).value
-                          for key in ('engine', 'image', 'model', 'profile', 'speculation', 'thinking', 'vision')}
+                          for key in ('engine', 'image', 'model', 'profile', 'speculation', 'thinking', 'vision', 'apikey')}
+            model = get_model(selections['model'])
             draft_tokens = None
             if selections['speculation'] == 'bundled':
-                try:
-                    draft_tokens = int(self.query_one('#radiance-draft-tokens', Input).value)
-                except ValueError:
-                    raise ValueError('Draft tokens must be an integer between 1 and 16.') from None
-            model = get_model(selections['model'])
+                entered = self.query_one('#radiance-draft-tokens', Input).value.strip()
+                if model.draft_tokens == 'auto' and entered.lower() == 'auto':
+                    draft_tokens = 'auto'
+                else:
+                    try:
+                        draft_tokens = int(entered)
+                    except ValueError:
+                        raise ValueError('Draft tokens must be auto or an integer between 1 and 16.'
+                                         if model.draft_tokens == 'auto' else
+                                         'Draft tokens must be an integer between 1 and 16.') from None
+            api_key_env = None
+            if model.config_format == 'native-yaml' and selections['apikey'] == 'env':
+                if not os.environ.get(API_KEY_ENV):
+                    raise ValueError(f'Set {API_KEY_ENV} before starting Cockpit, or set API key to Not required.')
+                api_key_env = API_KEY_ENV
             if model.toolbox_ids and image_id not in model.toolbox_ids:
                 raise ValueError('Select a matching Radiance toolbox for this model.')
             path = resolved_path(model, Path(values['directory']).expanduser().resolve())
@@ -284,7 +301,8 @@ class RadianceServerPanel(BackendServerPanel):
                 rope_scaling=values['scaling'] if model.config_format == 'yaml' else None,
                 speculation=model.speculation if selections['speculation'] == 'bundled' else 'baseline',
                 draft_tokens=draft_tokens,
-                vision_enabled=selections['vision'] == 'enabled', thinking_effort=selections['thinking'], placement='all_vram')
+                vision_enabled=selections['vision'] == 'enabled', thinking_effort=selections['thinking'], placement='all_vram',
+                api_key_env=api_key_env)
             self._pending_settings = {**values, **selections, 'draft_tokens': self.query_one('#radiance-draft-tokens', Input).value, 'models_dir': str(Path(values['directory']).expanduser().resolve())}
         except (ValueError, OSError) as error:
             self.notify(str(error), severity='error')

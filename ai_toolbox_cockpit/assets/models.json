@@ -4391,6 +4391,45 @@
               "description": "Single request with YaRN context extension. Uses SSD for n-grams."
             }
           ]
+        },
+        {
+          "id": "radiance-qwen38-27b-iq8r-dflash-c127a341",
+          "name": "Qwen3.8-27B IQ8R",
+          "repo": "StillDeadcode/qwen3.8-27b-iq8r-dflash",
+          "revision": "c127a34140e4cbc5c7c1a1925810f323b3f10920",
+          "directory": "qwen38-27b-iq8r-dflash-c127a341",
+          "filename": "qwen3.8-27b-iq8r-dflash.rad",
+          "size_bytes": 30876340224,
+          "family": "qwen38_27b",
+          "speculation": "dflash2",
+          "draft_tokens": "auto",
+          "context_size": 262144,
+          "tensor_parallel": 2,
+          "vision": true,
+          "recommended": false,
+          "max_sessions": 8,
+          "default_profile": "tp2-low-ram",
+          "toolbox_ids": [
+            "r9700-radiance-rocm-10-1"
+          ],
+          "config_format": "native-yaml",
+          "kv_cache_dtype": "i8",
+          "served_model_name": "qwen3.8-27b",
+          "serving_profiles": [
+            {
+              "id": "tp2-low-ram",
+              "name": "2 R9700 GPUs \u00b7 256K \u00b7 low host RAM",
+              "tensor_parallel": 2,
+              "max_sessions": 8,
+              "default_sessions": 2,
+              "context_size": 256000,
+              "embedding_placement": "vram",
+              "vision_tower_placement": "vram",
+              "gpu_headroom_mib": 160,
+              "load_timeout_s": 600,
+              "description": "Embeddings and vision tower in GPU memory to minimise host RAM. int8 KV cache."
+            }
+          ]
         }
       ]
     },

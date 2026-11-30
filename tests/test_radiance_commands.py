@@ -164,7 +164,8 @@ def test_profile_ids_cannot_replace_default_or_duplicate(quad_model):
 def test_catalogue_replaces_legacy_models_with_exact_qualified_iqrv4():
     from ai_toolbox_cockpit.backends.radiance.model_manager import load_models
     models = load_models()
-    assert [model.id for model in models] == ['radiance-qwen38-flash-iqrv4-679c9432']
+    assert [model.id for model in models] == ['radiance-qwen38-flash-iqrv4-679c9432',
+                                              'radiance-qwen38-27b-iq8r-dflash-c127a341']
     model = models[0]
     assert model.revision == '679c943216e5a33da5f458b5da378586219e874b'
     assert model.size_bytes == 121678372864
@@ -303,3 +304,123 @@ def test_explicit_default_profile_preserves_measured_slot_allocation(launch, rad
     assert cmd[cmd.index('--checkpoint-policy') + 1] == 'tip-only'
     with pytest.raises(ValueError, match='default Radiance'):
         RadianceModel.from_entry(dict(vars(model), default_profile='missing'))
+
+
+IQ8R_ID = 'radiance-qwen38-27b-iq8r-dflash-c127a341'
+
+
+@pytest.fixture
+def iq8r_launch(tmp_path):
+    from dataclasses import replace
+    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
+    model = replace(get_model(IQ8R_ID), size_bytes=4)
+    target = tmp_path / model.filename
+    target.write_bytes(b'test')
+    return dict(engine='podman', image='docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1',
+                engine_args=[], platform_id='r9700', model=model, model_path=target, port=18890,
+                speculation='dflash2')
+
+
+def test_iq8r_catalogue_record_is_pinned_to_two_gpu_low_ram_profile():
+    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
+    model = get_model(IQ8R_ID)
+    assert (model.repo, model.revision, model.filename, model.size_bytes) == (
+        'StillDeadcode/qwen3.8-27b-iq8r-dflash', 'c127a34140e4cbc5c7c1a1925810f323b3f10920',
+        'qwen3.8-27b-iq8r-dflash.rad', 30876340224)
+    assert (model.speculation, model.draft_tokens, model.config_format, model.kv_cache_dtype) == (
+        'dflash2', 'auto', 'native-yaml', 'i8')
+    assert model.toolbox_ids == ('r9700-radiance-rocm-10-1',)
+    profile = model.serving_profile()
+    assert (profile.id, profile.tensor_parallel, profile.context_size, profile.default_sessions) == (
+        'tp2-low-ram', 2, 256000, 2)
+    assert (profile.embedding_placement, profile.vision_tower_placement) == ('vram', 'vram')
+
+
+def test_iq8r_generates_native_config_and_launches_it_in_podman(iq8r_launch):
+    cmd = build_server_cmd(**iq8r_launch, api_key_env='RADIANCE_API_KEY')
+    image = cmd.index(iq8r_launch['image'])
+    assert cmd[image + 1:image + 3] == ['bash', '-c']
+    script = cmd[image + 3]
+    assert 'rad-yaml' not in script
+    assert script.startswith('set -e; printf "%s" "$1" > /tmp/radiance-cockpit.yaml;')
+    assert 'radiance --config /tmp/radiance-cockpit.yaml --check;' in script
+    assert script.endswith('exec radiance --config /tmp/radiance-cockpit.yaml')
+    assert cmd[image + 4] == 'radiance-cockpit-launch'
+    assert cmd[-1] == """server:
+  host: 0.0.0.0
+  port: 18890
+  api-key-env: RADIANCE_API_KEY
+memory:
+  gpu-headroom-mib: 160
+scheduler:
+  load-timeout: 600s
+models:
+  qwen3.8-27b:
+    model: /models/qwen3.8-27b-iq8r-dflash.rad
+    tp: 2
+    max-num-seqs: 2
+    max-model-len: 256000
+    kv-cache-dtype: i8
+    embedding-placement: vram
+    vision-tower-placement: vram
+    max-num-batched-tokens: 2048
+"""
+    assert '127.0.0.1:18890:18890' in cmd
+    assert f"{iq8r_launch['model_path'].resolve()}:/models/qwen3.8-27b-iq8r-dflash.rad:ro" in cmd
+    # Only the variable name is passed; the key value never appears in the command.
+    assert cmd[cmd.index('-e') + 1] == 'RADIANCE_API_KEY'
+    assert cmd.index('-e') < image
+
+
+def test_iq8r_without_api_key_omits_server_authentication(iq8r_launch):
+    cmd = build_server_cmd(**iq8r_launch)
+    assert '-e' not in cmd
+    assert 'api-key-env' not in cmd[-1]
+    with pytest.raises(ValueError, match='RADIANCE_API_KEY'):
+        build_server_cmd(**iq8r_launch, api_key_env='OTHER_KEY')
+
+
+@pytest.mark.parametrize('mode,depth,expected', [('dflash2', None, None), ('dflash2', 'auto', None),
+                                                  ('dflash2', 5, '5'), ('baseline', None, '0')])
+def test_iq8r_speculative_decoding_reaches_config(iq8r_launch, mode, depth, expected):
+    iq8r_launch['speculation'] = mode
+    config = build_server_cmd(**iq8r_launch, draft_tokens=depth)[-1]
+    if expected is None:
+        assert 'num-speculative-tokens' not in config
+    else:
+        assert f'    num-speculative-tokens: {expected}\n' in config
+
+
+def test_iq8r_explicit_context_concurrency_and_request_options_reach_config(iq8r_launch):
+    config = build_server_cmd(**iq8r_launch, context_size=1000001, sessions=8,
+                              vision_enabled=False, thinking_effort='xhigh')[-1]
+    for line in ('max-model-len: 1000001', 'max-num-seqs: 8', 'mm-max-patches: 0', 'reasoning-effort: xhigh'):
+        assert f'    {line}\n' in config
+
+
+def test_automatic_draft_tokens_require_native_config(launch):
+    with pytest.raises(ValueError, match='Automatic draft tokens'):
+        build_server_cmd(**launch, speculation='dflash2', draft_tokens='auto')
+
+
+@pytest.mark.parametrize('field,value', [('gpu_headroom_mib', 160), ('load_timeout_s', 600),
+                                        ('vision_tower_placement', 'vram')])
+def test_native_config_profile_fields_need_native_yaml_model(model, field, value):
+    profile = dict(id='native', name='Native', tensor_parallel=2, **{field: value})
+    with pytest.raises(ValueError, match='native YAML'):
+        RadianceModel.from_entry(dict(vars(model), serving_profiles=[profile]))
+    RadianceModel.from_entry(dict(vars(model), config_format='native-yaml', serving_profiles=[profile]))
+
+
+@pytest.mark.parametrize('field,value', [('gpu_headroom_mib', -1), ('load_timeout_s', 0),
+                                        ('load_timeout_s', True), ('vision_tower_placement', 'disk')])
+def test_native_config_profile_fields_validate(model, field, value):
+    profile = dict(id='native', name='Native', tensor_parallel=2, **{field: value})
+    with pytest.raises(ValueError):
+        RadianceModel.from_entry(dict(vars(model), config_format='native-yaml', serving_profiles=[profile]))
+
+
+@pytest.mark.parametrize('name', ['bad name', 'x: y', '-flag', ''])
+def test_served_model_name_is_a_safe_config_key(model, name):
+    with pytest.raises(ValueError, match='served model name'):
+        RadianceModel.from_entry(dict(vars(model), served_model_name=name))

@@ -21,6 +21,10 @@ def validate_rope_scaling(value: str | None) -> None:
         raise ValueError('YaRN factor and native context must be positive.')
 
 
+def valid_draft_tokens(value) -> bool:
+    return value == 'auto' or (type(value) is int and 1 <= value <= 16)
+
+
 @dataclass(frozen=True)
 class RadianceServingProfile:
     id: str
@@ -38,6 +42,9 @@ class RadianceServingProfile:
     embedding_placement: str | None = None
     host_headroom_mib: int | None = None
     prefix_cache_mib: int | None = None
+    gpu_headroom_mib: int | None = None
+    load_timeout_s: int | None = None
+    vision_tower_placement: str | None = None
 
     @classmethod
     def from_entry(cls, entry: dict) -> 'RadianceServingProfile':
@@ -67,14 +74,17 @@ class RadianceServingProfile:
             ('ngram_placement', {'auto', 'ram', 'disk'}),
             ('checkpoint_policy', {'geometric-backoff', 'tip-only'}),
             ('embedding_placement', {'ram', 'vram'}),
+            ('vision_tower_placement', {'ram', 'vram'}),
         ):
             value = getattr(profile, field)
             if value is not None and value not in choices:
                 raise ValueError(f'Invalid Radiance {field}.')
-        for field in ('host_headroom_mib', 'prefix_cache_mib'):
+        for field in ('host_headroom_mib', 'prefix_cache_mib', 'gpu_headroom_mib'):
             value = getattr(profile, field)
             if value is not None and (type(value) is not int or value < 0):
                 raise ValueError(f'Invalid Radiance {field}.')
+        if profile.load_timeout_s is not None and (type(profile.load_timeout_s) is not int or profile.load_timeout_s < 1):
+            raise ValueError('Invalid Radiance load timeout.')
         if profile.prefill_interleave is not None and (
             not isinstance(profile.prefill_interleave, str)
             or not re.fullmatch(r'(?:auto:)?[0-9]+', profile.prefill_interleave)
@@ -95,7 +105,7 @@ class RadianceModel:
     size_bytes: int
     family: str
     speculation: str
-    draft_tokens: int
+    draft_tokens: int | str
     context_size: int
     tensor_parallel: int
     vision: bool
@@ -106,6 +116,7 @@ class RadianceModel:
     toolbox_ids: tuple[str, ...] = ()
     config_format: str = 'cli'
     kv_cache_dtype: str = 'fp8'
+    served_model_name: str | None = None
 
     def available_profiles(self) -> tuple[RadianceServingProfile, ...]:
         if self.default_profile != 'default':
@@ -150,7 +161,7 @@ class RadianceModel:
             raise ValueError('Select a compatible single-file .rad model container.')
         if type(model.size_bytes) is not int or model.size_bytes <= 0:
             raise ValueError('Radiance models require an exact positive file size.')
-        if model.speculation not in {'mtp', 'dflash2'} or type(model.draft_tokens) is not int or not 1 <= model.draft_tokens <= 16:
+        if model.speculation not in {'mtp', 'dflash2'} or not valid_draft_tokens(model.draft_tokens):
             raise ValueError('Invalid bundled Radiance draft profile.')
         if isinstance(model.tensor_parallel, bool) or model.tensor_parallel not in {1, 2, 4}:
             raise ValueError('Invalid qualified Radiance GPU layout.')
@@ -162,8 +173,18 @@ class RadianceModel:
             raise ValueError('Default context must be a positive integer.')
         if model.default_profile != 'default' and model.default_profile not in {item.id for item in profiles}:
             raise ValueError('Select an existing default Radiance serving profile.')
-        if model.config_format not in {'cli', 'yaml'}:
+        if model.config_format not in {'cli', 'yaml', 'native-yaml'}:
             raise ValueError('Invalid Radiance configuration format.')
+        if model.config_format != 'native-yaml' and any(
+            getattr(profile, field) is not None for profile in profiles
+            for field in ('gpu_headroom_mib', 'load_timeout_s', 'vision_tower_placement')
+        ):
+            raise ValueError('GPU headroom, load timeout and vision placement need a native YAML Radiance model.')
+        if model.served_model_name is not None and (
+            not isinstance(model.served_model_name, str)
+            or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', model.served_model_name)
+        ):
+            raise ValueError('Invalid Radiance served model name.')
         if model.kv_cache_dtype not in {'fp8', 'i8', 'bf16'}:
             raise ValueError('Invalid Radiance KV cache type.')
         return model
