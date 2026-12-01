@@ -11,10 +11,26 @@ from textual.widgets import Button, Input, Label, Static
 from ai_toolbox_cockpit.backends.base import BackendServerPanel
 from ai_toolbox_cockpit.runtime.engines import detect_container_engines
 from ai_toolbox_cockpit.runtime.server_process import run_foreground_server
-from ai_toolbox_cockpit.settings import get_backend_settings, save_backend_settings
+from ai_toolbox_cockpit.settings import config_path, get_backend_settings, save_backend_settings
 from ai_toolbox_cockpit.widgets import ConfirmModal, SearchableSelect
+from .fleet import load_fleets
 from .model_manager import get_model, get_models_dir, load_models, model_status, resolved_path, save_models_dir
-from .server_runner import API_KEY_ENV, CONTAINER_NAME, build_server_cmd
+from .server_runner import API_KEY_ENV, CONTAINER_NAME, build_fleet_launch, build_server_launch
+
+SINGLE_MODEL_ROWS = ('#radiance-model-row', '#radiance-profile-row', '#radiance-profile-summary',
+                     '#radiance-speculation-row', '#radiance-draft-row', '#radiance-draft-help',
+                     '#radiance-thinking-row', '#radiance-vision-row', '#radiance-tp-row',
+                     '#radiance-context-row', '#radiance-scaling-row', '#radiance-sessions-row')
+
+
+def radiance_config_file() -> Path:
+    return config_path().parent / 'radiance' / 'radiance.yaml'
+
+
+def _gpus(member) -> str:
+    if member.cards:
+        return ('GPU ' if len(member.cards) == 1 else 'GPUs ') + ' + '.join(str(card) for card in member.cards)
+    return f'{member.tensor_parallel} GPUs' if member.tensor_parallel > 1 else '1 GPU'
 
 
 class RadianceServerPanel(BackendServerPanel):
@@ -39,13 +55,16 @@ class RadianceServerPanel(BackendServerPanel):
         self._draft_model = None
         self._draft_values = {}
         self._speculation_choice = None
+        self._pending_config = None
+        self._fleet_inputs = {}
 
     def compose(self) -> ComposeResult:
         with VerticalScroll():
             yield Label(self.backend_label, classes='panel-title')
-            yield Static('Native R9700 engine. Download a .rad container in Models. '
+            yield Static('Native R9700 engine. Download models in Models. '
                          'Ctrl+C stops the server and returns here.', classes='panel-copy')
-            for key, label in [('engine', 'Container engine'), ('image', 'Toolbox image'),
+            for key, label in [('engine', 'Container engine'), ('layout', 'Served models'),
+                               ('image', 'Toolbox image'),
                                ('model', 'Native model'), ('profile', 'Serving profile'),
                                ('speculation', 'Speculative decoding'),
                                ('thinking', 'Thinking effort'), ('vision', 'Image input'),
@@ -53,8 +72,17 @@ class RadianceServerPanel(BackendServerPanel):
                 with Horizontal(classes='inline-row', id=f'radiance-{key}-row'):
                     yield Label(label, classes='inline-label', id=f'radiance-{key}-label')
                     yield SearchableSelect(f'Select {label.lower()}', id=f'radiance-{key}')
+                if key == 'layout':
+                    yield Static('', id='radiance-fleet-summary', classes='panel-copy')
+                    for fleet_index, fleet in enumerate(load_fleets()):
+                        for member_index, member in enumerate(fleet.members):
+                            suffix = f'{fleet_index}-{member_index}'
+                            self._fleet_inputs.setdefault(fleet.id, []).append((member, suffix))
+                            with Horizontal(classes='inline-row fleet-context-row', id=f'radiance-fleet-context-row-{suffix}'):
+                                yield Label(member.label or 'Context tokens', classes='inline-label')
+                                yield Input(str(member.context_size or ''), id=f'radiance-fleet-context-{suffix}')
                 if key == 'speculation':
-                    with Horizontal(classes='inline-row'):
+                    with Horizontal(classes='inline-row', id='radiance-draft-row'):
                         yield Label('Draft tokens', classes='inline-label', id='radiance-draft-tokens-label')
                         yield Input('3', id='radiance-draft-tokens')
                         yield Button('Model default', id='radiance-draft-default')
@@ -66,7 +94,7 @@ class RadianceServerPanel(BackendServerPanel):
                                       ('tp', 'GPU count', '2'), ('context', 'Context tokens', ''),
                                       ('scaling', 'Context scaling', 'none'),
                                       ('sessions', 'Concurrent requests', '1')]:
-                with Horizontal(classes='inline-row'):
+                with Horizontal(classes='inline-row', id=f'radiance-{key}-row'):
                     yield Label(label, classes='inline-label', id=f'radiance-{key}-label')
                     yield Input(value=value, id=f'radiance-{key}', disabled=key in {'tp', 'sessions'})
                     if key in {'context', 'scaling'}:
@@ -78,6 +106,8 @@ class RadianceServerPanel(BackendServerPanel):
 
     def on_mount(self):
         # App CSS overrides DEFAULT_CSS; these dimensions define the panel layout.
+        for row in self.query('.fleet-context-row'):
+            row.display = False
         for label in self.query('.inline-label'):
             label.styles.width = 23
         self.query_one('#radiance-draft-tokens', Input).styles.width = 10
@@ -98,8 +128,57 @@ class RadianceServerPanel(BackendServerPanel):
         for key in ('host', 'port', 'tp', 'context', 'scaling', 'sessions'):
             if key in saved:
                 self.query_one(f'#radiance-{key}', Input).value = str(saved[key])
+        fleets = load_fleets()
+        layout = self.query_one('#radiance-layout', SearchableSelect)
+        layout.set_options([('Single model', 'single'), *((fleet.name, fleet.id) for fleet in fleets)])
+        layout.value = saved.get('layout') if saved.get('layout') in {fleet.id for fleet in fleets} else 'single'
+        saved_contexts = saved.get('fleet_context', {})
+        for fleet_id, rows in self._fleet_inputs.items():
+            values = saved_contexts.get(fleet_id, {}) if isinstance(saved_contexts, dict) else {}
+            for member, suffix in rows:
+                if isinstance(values, dict) and member.model_id in values:
+                    self.query_one(f'#radiance-fleet-context-{suffix}', Input).value = str(values[member.model_id])
         self.set_platform(self.app.active_platform_id)
         self.refresh_model_inventory()
+        self._sync_layout()
+
+    def _selected_fleet(self):
+        value = self.query_one('#radiance-layout', SearchableSelect).value
+        return next((fleet for fleet in load_fleets() if fleet.id == value), None)
+
+    def _sync_layout(self):
+        fleet = self._selected_fleet()
+        for selector in SINGLE_MODEL_ROWS:
+            self.query_one(selector).display = fleet is None
+        summary = self.query_one('#radiance-fleet-summary', Static)
+        summary.display = fleet is not None
+        for fleet_id, rows in self._fleet_inputs.items():
+            for _, suffix in rows:
+                self.query_one(f'#radiance-fleet-context-row-{suffix}').display = fleet is not None and fleet.id == fleet_id
+        model_id = self.query_one('#radiance-model', SearchableSelect).value
+        if fleet is not None:
+            root = get_models_dir()
+            lines = [fleet.description]
+            for member, model in fleet.models():
+                loading = 'always loaded' if member.pin else f'loads on request, unloads after {member.idle_unload} idle'
+                lines.append(f'• {model.config_name}: {model.name}, {_gpus(member)}, {loading} '
+                             f'— {model_status(model, root)}')
+            summary.update('\n'.join(lines))
+            self.query_one('#radiance-apikey-row').display = True
+        elif model_id:
+            model = get_model(model_id)
+            self.query_one('#radiance-scaling-row').display = model.config_format == 'yaml'
+            self.query_one('#radiance-apikey-row').display = model.config_format == 'native-yaml'
+            profile_summary = self.query_one('#radiance-profile-summary', Static)
+            profile_summary.display = bool(str(profile_summary.render()).strip())
+
+    @on(SearchableSelect.Changed, '#radiance-layout')
+    def layout_changed(self):
+        if not self.is_mounted:
+            return
+        model_id = self.query_one('#radiance-model', SearchableSelect).value
+        self._refresh_images(get_model(model_id) if model_id else None)
+        self._sync_layout()
 
     def set_platform(self, platform_id):
         self.platform_id = platform_id
@@ -109,9 +188,10 @@ class RadianceServerPanel(BackendServerPanel):
         self._refresh_images(get_model(model_id) if model_id else None)
 
     def _refresh_images(self, model=None):
+        fleet = self._selected_fleet()
+        allowed = fleet.toolbox_ids if fleet is not None else (model.toolbox_ids if model is not None else ())
         items = [item for item in self.app.toolbox_catalog.platform_toolboxes(self.platform_id)
-                 if item.backend == 'radiance'
-                 and (model is None or not model.toolbox_ids or item.id in model.toolbox_ids)]
+                 if item.backend == 'radiance' and (not allowed or item.id in allowed)]
         select = self.query_one('#radiance-image', SearchableSelect)
         previous = select.value or get_backend_settings('radiance').get('image', '')
         select.set_options([(item.name, item.id) for item in items])
@@ -126,6 +206,7 @@ class RadianceServerPanel(BackendServerPanel):
         models = load_models()
         select.set_options([(f'{model.name} — {model_status(model, root)}', model.id) for model in models])
         select.value = previous if previous in {model.id for model in models} else (models[0].id if models else '')
+        self._sync_layout()
 
     @on(SearchableSelect.Changed, '#radiance-model')
     def model_changed(self):
@@ -148,9 +229,14 @@ class RadianceServerPanel(BackendServerPanel):
             self._draft_model = value
         decoding = self.query_one('#radiance-speculation', SearchableSelect)
         choice = self._speculation_choice or saved.get('speculation', 'bundled')
-        decoding.set_options([('Disabled', 'baseline'),
-                              ({'mtp': 'MTP', 'dflash2': 'DFlash2', 'dspark': 'DSpark'}[model.speculation], 'bundled')])
-        decoding.value = choice if choice in {'baseline', 'bundled'} else 'bundled'
+        labels = {'mtp': 'MTP', 'dflash2': 'DFlash2', 'dspark': 'DSpark'}
+        decoding.set_options([('Disabled', 'baseline')] + ([(labels[model.speculation], 'bundled')]
+                                                           if model.speculation in labels else []))
+        decoding.value = 'baseline' if model.speculation not in labels else (
+            choice if choice in {'baseline', 'bundled'} else 'bundled')
+        decoding.disabled = model.speculation not in labels
+        thinking = self.query_one('#radiance-thinking', SearchableSelect)
+        thinking.disabled = model.task != 'chat'
         self.speculation_changed()
         vision = self.query_one('#radiance-vision', SearchableSelect)
         previous_vision = vision.value or saved.get('vision', 'enabled')
@@ -171,7 +257,8 @@ class RadianceServerPanel(BackendServerPanel):
         choice = self.query_one('#radiance-speculation', SearchableSelect).value
         if choice not in {'baseline', 'bundled'}:
             return
-        self._speculation_choice = choice
+        if not self.query_one('#radiance-speculation', SearchableSelect).disabled:
+            self._speculation_choice = choice
         self.query_one('#radiance-draft-tokens', Input).disabled = choice == 'baseline'
         self.query_one('#radiance-draft-default', Button).disabled = choice == 'baseline'
         self.query_one('#radiance-draft-tokens-label').set_class(choice == 'baseline', '-disabled')
@@ -221,12 +308,9 @@ class RadianceServerPanel(BackendServerPanel):
             self._context_profile = identity
         self.query_one('#radiance-tp', Input).value = str(profile.tensor_parallel)
         self.query_one('#radiance-sessions', Input).disabled = profile.max_sessions == 1
-        for selector in ('#radiance-scaling', '#radiance-scaling-label', '#radiance-scaling-default'):
-            self.query_one(selector).display = model.config_format == 'yaml'
-        self.query_one('#radiance-apikey-row').display = model.config_format == 'native-yaml'
         summary = self.query_one('#radiance-profile-summary', Static)
         summary.update(profile.description)
-        summary.display = bool(profile.description)
+        self._sync_layout()
 
     @on(Button.Pressed, '#radiance-context-default')
     def reset_context(self):
@@ -256,6 +340,13 @@ class RadianceServerPanel(BackendServerPanel):
     def scan(self):
         self.refresh_model_inventory()
 
+    def _api_key_env(self, choice: str) -> str | None:
+        if choice != 'env':
+            return None
+        if not os.environ.get(API_KEY_ENV):
+            raise ValueError(f'Set {API_KEY_ENV} before starting Cockpit, or set API key to Not required.')
+        return API_KEY_ENV
+
     @on(Button.Pressed, '#radiance-start')
     def start(self):
         try:
@@ -263,56 +354,108 @@ class RadianceServerPanel(BackendServerPanel):
             image = self.app.toolbox_catalog.toolboxes.get(image_id)
             if not image or image.backend != 'radiance' or image_id not in self.app.toolbox_catalog.platform(self.platform_id).toolbox_ids:
                 raise ValueError('Select a Radiance image for this platform.')
-            values = {key: self.query_one(f'#radiance-{key}', Input).value.strip()
-                      for key in ('directory', 'host', 'port', 'tp', 'context', 'scaling', 'sessions')}
-            if not values['directory']:
-                raise ValueError('Enter a model directory.')
-            selections = {key: self.query_one(f'#radiance-{key}', SearchableSelect).value
-                          for key in ('engine', 'image', 'model', 'profile', 'speculation', 'thinking', 'vision', 'apikey')}
-            model = get_model(selections['model'])
-            draft_tokens = None
-            if selections['speculation'] == 'bundled':
-                entered = self.query_one('#radiance-draft-tokens', Input).value.strip()
-                if model.draft_tokens == 'auto' and entered.lower() == 'auto':
-                    draft_tokens = 'auto'
-                else:
-                    try:
-                        draft_tokens = int(entered)
-                    except ValueError:
-                        raise ValueError('Draft tokens must be auto or an integer between 1 and 16.'
-                                         if model.draft_tokens == 'auto' else
-                                         'Draft tokens must be an integer between 1 and 16.') from None
-            api_key_env = None
-            if model.config_format == 'native-yaml' and selections['apikey'] == 'env':
-                if not os.environ.get(API_KEY_ENV):
-                    raise ValueError(f'Set {API_KEY_ENV} before starting Cockpit, or set API key to Not required.')
-                api_key_env = API_KEY_ENV
-            if model.toolbox_ids and image_id not in model.toolbox_ids:
-                raise ValueError('Select a matching Radiance toolbox for this model.')
-            path = resolved_path(model, Path(values['directory']).expanduser().resolve())
-            if path is None:
-                raise ValueError('Download or repair the selected native model in Models.')
-            self._pending_command = build_server_cmd(
-                engine=selections['engine'], image=image.image, platform_id=self.platform_id,
-                engine_args=list(self.app.toolbox_catalog.runtime_profiles[image.runtime_profile].engine_args),
-                model=model, model_path=path, host=values['host'], port=int(values['port']),
-                tensor_parallel=int(values['tp']), serving_profile=selections['profile'],
-                context_size=int(values['context']), sessions=int(values['sessions']),
-                rope_scaling=values['scaling'] if model.config_format == 'yaml' else None,
-                speculation=model.speculation if selections['speculation'] == 'bundled' else 'baseline',
-                draft_tokens=draft_tokens,
-                vision_enabled=selections['vision'] == 'enabled', thinking_effort=selections['thinking'], placement='all_vram',
-                api_key_env=api_key_env)
-            self._pending_settings = {**values, **selections, 'draft_tokens': self.query_one('#radiance-draft-tokens', Input).value, 'models_dir': str(Path(values['directory']).expanduser().resolve())}
+            engine_args = list(self.app.toolbox_catalog.runtime_profiles[image.runtime_profile].engine_args)
+            fleet = self._selected_fleet()
+            if fleet is not None:
+                launch = self._fleet_launch(fleet, image, engine_args)
+            else:
+                launch = self._single_launch(image, engine_args)
         except (ValueError, OSError) as error:
             self.notify(str(error), severity='error')
             return
-        self.app.push_screen(ConfirmModal('Start Radiance?\n\n' + shlex.join(self._pending_command),
-                                         yes_text='Start', copy_text=shlex.join(self._pending_command)), self._confirmed)
+        self._pending_command = launch.command
+        self._pending_config = launch.config
+        message = 'Start Radiance?\n\n'
+        if launch.config:
+            message += f'Configuration written to {radiance_config_file()}:\n\n{launch.config}\n'
+        self.app.push_screen(ConfirmModal(message + shlex.join(launch.command),
+                                         yes_text='Start', copy_text=shlex.join(launch.command)), self._confirmed)
+
+    def _fleet_launch(self, fleet, image, engine_args):
+        values = {key: self.query_one(f'#radiance-{key}', Input).value.strip() for key in ('directory', 'host', 'port')}
+        if not values['directory']:
+            raise ValueError('Enter a model directory.')
+        selections = {key: self.query_one(f'#radiance-{key}', SearchableSelect).value
+                      for key in ('engine', 'image', 'layout', 'apikey')}
+        if image.id not in fleet.toolbox_ids:
+            raise ValueError('Select a matching Radiance toolbox for this fleet.')
+        contexts = {}
+        for member, suffix in self._fleet_inputs.get(fleet.id, []):
+            try:
+                contexts[member.model_id] = int(self.query_one(f'#radiance-fleet-context-{suffix}', Input).value.strip())
+            except ValueError:
+                raise ValueError('Context must be a positive integer.') from None
+        root = Path(values['directory']).expanduser().resolve()
+        models, paths = {}, {}
+        for member, model in fleet.models():
+            path = resolved_path(model, root)
+            if path is None:
+                raise ValueError(f'Download or repair {model.name} in Models.')
+            models[model.id], paths[model.id] = model, path
+        launch = build_fleet_launch(
+            engine=selections['engine'], image=image.image, engine_args=engine_args, platform_id=self.platform_id,
+            fleet=fleet, models=models, model_paths=paths, config_file=radiance_config_file(),
+            host=values['host'], port=int(values['port']), api_key_env=self._api_key_env(selections['apikey']),
+            context_sizes=contexts)
+        saved_contexts = get_backend_settings('radiance').get('fleet_context', {})
+        saved_contexts = dict(saved_contexts) if isinstance(saved_contexts, dict) else {}
+        saved_contexts[fleet.id] = contexts
+        self._pending_settings = {**values, **selections, 'models_dir': str(root), 'fleet_context': saved_contexts}
+        return launch
+
+    def _single_launch(self, image, engine_args):
+        values = {key: self.query_one(f'#radiance-{key}', Input).value.strip()
+                  for key in ('directory', 'host', 'port', 'tp', 'context', 'scaling', 'sessions')}
+        if not values['directory']:
+            raise ValueError('Enter a model directory.')
+        selections = {key: self.query_one(f'#radiance-{key}', SearchableSelect).value
+                      for key in ('engine', 'image', 'layout', 'model', 'profile', 'speculation', 'thinking', 'vision', 'apikey')}
+        model = get_model(selections['model'])
+        draft_tokens = None
+        if selections['speculation'] == 'bundled' and model.speculation != 'none':
+            entered = self.query_one('#radiance-draft-tokens', Input).value.strip()
+            if model.draft_tokens == 'auto' and entered.lower() == 'auto':
+                draft_tokens = 'auto'
+            else:
+                try:
+                    draft_tokens = int(entered)
+                except ValueError:
+                    raise ValueError('Draft tokens must be auto or an integer between 1 and 16.'
+                                     if model.draft_tokens == 'auto' else
+                                     'Draft tokens must be an integer between 1 and 16.') from None
+        api_key_env = self._api_key_env(selections['apikey']) if model.config_format == 'native-yaml' else None
+        if model.toolbox_ids and image.id not in model.toolbox_ids:
+            raise ValueError('Select a matching Radiance toolbox for this model.')
+        path = resolved_path(model, Path(values['directory']).expanduser().resolve())
+        if path is None:
+            raise ValueError('Download or repair the selected native model in Models.')
+        launch = build_server_launch(
+            engine=selections['engine'], image=image.image, platform_id=self.platform_id,
+            engine_args=engine_args,
+            model=model, model_path=path, host=values['host'], port=int(values['port']),
+            tensor_parallel=int(values['tp']), serving_profile=selections['profile'],
+            context_size=int(values['context']), sessions=int(values['sessions']),
+            rope_scaling=values['scaling'] if model.config_format == 'yaml' else None,
+            speculation=model.speculation if selections['speculation'] == 'bundled' and model.speculation != 'none' else 'baseline',
+            draft_tokens=draft_tokens,
+            vision_enabled=selections['vision'] == 'enabled',
+            thinking_effort=selections['thinking'] if model.task == 'chat' else 'auto', placement='all_vram',
+            api_key_env=api_key_env, config_file=radiance_config_file())
+        self._pending_settings = {**values, **selections, 'draft_tokens': self.query_one('#radiance-draft-tokens', Input).value,
+                                  'models_dir': str(Path(values['directory']).expanduser().resolve())}
+        return launch
 
     def _confirmed(self, confirmed):
         if not confirmed:
             return
+        if self._pending_config is not None:
+            target = radiance_config_file()
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(self._pending_config, encoding='utf-8')
+            except OSError as error:
+                self.notify(f'Could not write {target}: {error}', severity='error')
+                return
         save_backend_settings('radiance', self._pending_settings)
         with self.app.suspend():
             run_foreground_server(self._pending_command, self._pending_command[0], CONTAINER_NAME)

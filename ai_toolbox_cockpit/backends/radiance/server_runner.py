@@ -1,15 +1,24 @@
 """Pure commands for Radiance, using native flags and .rad containers."""
+from dataclasses import dataclass
 import ipaddress
 import json
 import re
 from pathlib import Path
 
 from ai_toolbox_cockpit.runtime.toolboxes import upgrade_groups_for_podman
-from .model_manager import RadianceModel, RadianceServingProfile, validate_rope_scaling
+from .fleet import RadianceFleet
+from .model_manager import RadianceModel, RadianceServingProfile, resolved_path, validate_rope_scaling
 
 CONTAINER_NAME = 'radiance-cockpit-server'
 API_KEY_ENV = 'RADIANCE_API_KEY'
-CONFIG_PATH = '/tmp/radiance-cockpit.yaml'
+CONFIG_PATH = '/etc/radiance/radiance.yaml'
+
+
+@dataclass(frozen=True)
+class RadianceLaunch:
+    """A reviewed container command and, for native YAML, the configuration it mounts."""
+    command: list[str]
+    config: str | None = None
 _PROFILE_MODEL_KEYS = (
     ('ngram_placement', 'ngram-placement'),
     ('checkpoint_slots', 'checkpoint-slots'),
@@ -27,8 +36,10 @@ def _yaml_scalar(value) -> str:
         return 'true' if value else 'false'
     if isinstance(value, int):
         return str(value)
+    if isinstance(value, (list, tuple)):
+        return '[' + ', '.join(_yaml_scalar(item) for item in value) + ']'
     text = str(value)
-    plain = re.fullmatch(r'[A-Za-z/][A-Za-z0-9_./:-]*|[0-9]+|[0-9]+s|[0-9]+(?:\.[0-9]+){3}', text)
+    plain = re.fullmatch(r'[A-Za-z/][A-Za-z0-9_./:-]*|[0-9]+|[0-9]+(?:ms|s|m|h)|[0-9]+(?:\.[0-9]+){3}', text)
     if plain and text.lower() not in {'true', 'false', 'yes', 'no', 'on', 'off', 'null'}:
         return text
     return json.dumps(text)
@@ -49,51 +60,97 @@ def _yaml_sections(sections: dict) -> str:
     return '\n'.join(lines) + '\n'
 
 
-def build_radiance_config(*, model: RadianceModel, profile: RadianceServingProfile,
-                          model_file: str, port: int, tensor_parallel: int,
-                          context_size: int, sessions: int, max_batched_tokens: int,
-                          depth: int | str, vision_enabled: bool, thinking_effort: str,
-                          api_key_env: str | None) -> str:
-    """Return the native Radiance YAML used inside the server container."""
+def container_model_path(model: RadianceModel) -> str:
+    return f'/models/{model.directory}' if model.is_checkpoint else f'/models/{model.filename}'
+
+
+def _model_keys(model: RadianceModel, profile: RadianceServingProfile, *, tensor_parallel: int,
+                context_size: int, sessions: int, max_batched_tokens: int) -> dict:
     served = {
-        'model': model_file,
+        'model': container_model_path(model),
         'tp': tensor_parallel,
         'max-num-seqs': sessions,
         'max-model-len': context_size,
-        'kv-cache-dtype': model.kv_cache_dtype,
     }
+    if model.task == 'chat':
+        served['kv-cache-dtype'] = model.kv_cache_dtype
     for field, key in _PROFILE_MODEL_KEYS:
         value = getattr(profile, field)
         if value is not None:
             served[key] = value
     served['max-num-batched-tokens'] = max_batched_tokens
-    if depth != 'auto':
-        served['num-speculative-tokens'] = depth
-    if model.vision and not vision_enabled:
-        served['mm-max-patches'] = 0
-    if thinking_effort != 'auto':
-        served['reasoning-effort'] = thinking_effort
+    return served
+
+
+def _server_level(port: int, api_key_env: str | None) -> dict:
     server = {'host': '0.0.0.0', 'port': port}
     if api_key_env:
         server['api-key-env'] = api_key_env
+    return server
+
+
+def build_radiance_config(*, model: RadianceModel, profile: RadianceServingProfile,
+                          port: int, tensor_parallel: int,
+                          context_size: int, sessions: int, max_batched_tokens: int,
+                          depth: int | str, vision_enabled: bool, thinking_effort: str,
+                          api_key_env: str | None) -> str:
+    """Return the native Radiance YAML for one model."""
+    served = _model_keys(model, profile, tensor_parallel=tensor_parallel, context_size=context_size,
+                         sessions=sessions, max_batched_tokens=max_batched_tokens)
+    if model.speculation != 'none' and depth != 'auto':
+        served['num-speculative-tokens'] = depth
+    if model.vision and not vision_enabled:
+        served['mm-max-patches'] = 0
+    if model.task == 'chat' and thinking_effort != 'auto':
+        served['reasoning-effort'] = thinking_effort
     memory = {} if profile.gpu_headroom_mib is None else {'gpu-headroom-mib': profile.gpu_headroom_mib}
     scheduler = {} if profile.load_timeout_s is None else {'load-timeout': f'{profile.load_timeout_s}s'}
-    return _yaml_sections({'server': server, 'memory': memory, 'scheduler': scheduler,
-                           'models': {model.served_model_name or model.id: served}})
+    return _yaml_sections({'server': _server_level(port, api_key_env), 'memory': memory,
+                           'scheduler': scheduler, 'models': {model.config_name: served}})
 
 
-def build_server_cmd(*, engine: str, image: str, engine_args: list[str],
-                     platform_id: str, model: RadianceModel, model_path: Path,
-                     host: str = '127.0.0.1', port: int = 18080,
-                     tensor_parallel: int | None = None, serving_profile: str = 'default',
-                     context_size: int | None = None,
-                     sessions: int | None = None, speculation: str = 'baseline',
-                     draft_tokens: int | None = None, vision_enabled: bool | None = None,
-                     thinking_effort: str = 'auto', placement: str = 'all_vram',
-                     host_pool_mib: int | None = None,
-                     max_batched_tokens: int = 2048,
-                     rope_scaling: str | None = None,
-                     api_key_env: str | None = None) -> list[str]:
+def build_fleet_config(*, fleet: RadianceFleet, models: dict[str, RadianceModel],
+                       port: int, api_key_env: str | None,
+                       context_sizes: dict[str, int] | None = None) -> str:
+    """Return the native Radiance YAML for a fleet of models in one process."""
+    context_sizes = context_sizes or {}
+    for value in context_sizes.values():
+        if type(value) is not int or value < 1:
+            raise ValueError('Context must be a positive integer.')
+    entries = {}
+    for member in fleet.members:
+        model = models[member.model_id]
+        profile = model.serving_profile(member.profile)
+        if member.tensor_parallel != profile.tensor_parallel:
+            raise ValueError(f'{model.name} uses {profile.tensor_parallel} GPU(s) in this fleet profile.')
+        keys = _model_keys(
+            model, profile, tensor_parallel=member.tensor_parallel,
+            context_size=context_sizes.get(member.model_id) or member.context_size or profile.context_size or model.context_size,
+            sessions=member.sessions or profile.default_sessions,
+            max_batched_tokens=member.max_batched_tokens or profile.max_batched_tokens or 2048)
+        served = {'model': keys.pop('model'), 'tp': keys.pop('tp')}
+        if member.cards:
+            served['cards'] = list(member.cards)
+        if member.pin:
+            served['pin'] = True
+        served['priority'] = member.priority
+        if member.idle_unload:
+            served['ttl'] = member.idle_unload
+        if not member.pin:
+            # Unload instead of parking weights in host RAM.
+            served['park'] = {'ram': 'never'}
+        entries[model.config_name] = {**served, **keys}
+    memory = {} if fleet.gpu_headroom_mib is None else {'gpu-headroom-mib': fleet.gpu_headroom_mib}
+    scheduler = {}
+    if fleet.load_timeout_s is not None:
+        scheduler['load-timeout'] = f'{fleet.load_timeout_s}s'
+    if fleet.swap_hold_s is not None:
+        scheduler['swap-hold'] = f'{fleet.swap_hold_s}s'
+    return _yaml_sections({'server': _server_level(port, api_key_env), 'memory': memory,
+                           'scheduler': scheduler, 'models': entries})
+
+
+def _validate_container(engine: str, image: str, host: str, port: int, platform_id: str):
     if platform_id != 'r9700':
         raise ValueError('This Radiance toolbox is qualified for R9700 only.')
     if engine not in {'podman', 'docker'}:
@@ -107,11 +164,81 @@ def build_server_cmd(*, engine: str, image: str, engine_args: list[str],
         raise ValueError('Host must be an IP address or localhost.') from error
     if not 1 <= port <= 65535:
         raise ValueError('Port must be between 1 and 65535.')
+    return f'[{address}]' if address.version == 6 else str(address)
+
+
+def _native_command(*, engine: str, image: str, engine_args: list[str], bind: str, port: int,
+                    mounts: list[tuple[Path, str]], config_file: Path, api_key_env: str | None) -> list[str]:
+    command = [engine, 'run', '--rm', '-it', '--init', '--name', CONTAINER_NAME]
+    command.extend(upgrade_groups_for_podman(engine, list(engine_args)))
+    if engine == 'podman':
+        command += ['--security-opt', 'label=disable', '--userns=keep-id']
+    command += ['-p', f'{bind}:{port}:{port}']
+    for source, target in mounts:
+        command += ['-v', f'{source}:{target}:ro']
+    command += ['-v', f'{Path(config_file).expanduser().resolve()}:{CONFIG_PATH}:ro']
+    if api_key_env:
+        command += ['-e', api_key_env]
+    return command + ['--entrypoint', 'radiance', image, '--config', CONFIG_PATH]
+
+
+def _complete_model_path(model: RadianceModel, model_path: Path) -> Path:
+    path = model_path.expanduser().resolve()
+    if model.is_checkpoint:
+        if resolved_path(model, path.parent) != path:
+            raise ValueError('Download or repair the complete checkpoint first.')
+        return path
+    if path.suffix != '.rad' or not path.is_file() or path.stat().st_size != model.size_bytes:
+        raise ValueError('Download or repair the complete .rad container first.')
+    return path
+
+
+def build_fleet_launch(*, engine: str, image: str, engine_args: list[str], platform_id: str,
+                       fleet: RadianceFleet, models: dict[str, RadianceModel],
+                       model_paths: dict[str, Path], config_file: Path,
+                       host: str = '127.0.0.1', port: int = 18890,
+                       api_key_env: str | None = None,
+                       context_sizes: dict[str, int] | None = None) -> RadianceLaunch:
+    bind = _validate_container(engine, image, host, port, platform_id)
+    if api_key_env is not None and api_key_env != API_KEY_ENV:
+        raise ValueError(f'API keys are read from {API_KEY_ENV}.')
+    mounts = []
+    for member in fleet.members:
+        model = models[member.model_id]
+        if member.model_id not in model_paths:
+            raise ValueError(f'Download or repair {model.name} in Models.')
+        mounts.append((_complete_model_path(model, model_paths[member.model_id]), container_model_path(model)))
+    config = build_fleet_config(fleet=fleet, models=models, port=port, api_key_env=api_key_env,
+                                context_sizes=context_sizes)
+    command = _native_command(engine=engine, image=image, engine_args=engine_args, bind=bind, port=port,
+                              mounts=mounts, config_file=config_file, api_key_env=api_key_env)
+    return RadianceLaunch(command, config)
+
+
+def build_server_cmd(**kwargs) -> list[str]:
+    return build_server_launch(**kwargs).command
+
+
+def build_server_launch(*, engine: str, image: str, engine_args: list[str],
+                     platform_id: str, model: RadianceModel, model_path: Path,
+                     host: str = '127.0.0.1', port: int = 18080,
+                     tensor_parallel: int | None = None, serving_profile: str = 'default',
+                     context_size: int | None = None,
+                     sessions: int | None = None, speculation: str = 'baseline',
+                     draft_tokens: int | None = None, vision_enabled: bool | None = None,
+                     thinking_effort: str = 'auto', placement: str = 'all_vram',
+                     host_pool_mib: int | None = None,
+                     max_batched_tokens: int | None = None,
+                     rope_scaling: str | None = None,
+                     api_key_env: str | None = None,
+                     config_file: Path | None = None) -> RadianceLaunch:
+    bind = _validate_container(engine, image, host, port, platform_id)
     profile = model.serving_profile(serving_profile)
     tensor_parallel = profile.tensor_parallel if tensor_parallel is None else tensor_parallel
     if type(tensor_parallel) is not int or tensor_parallel != profile.tensor_parallel:
         raise ValueError(f'This qualified profile uses {profile.tensor_parallel} GPU(s).')
     context_size = (profile.context_size or model.context_size) if context_size is None else context_size
+    max_batched_tokens = (profile.max_batched_tokens or 2048) if max_batched_tokens is None else max_batched_tokens
     sessions = profile.default_sessions if sessions is None else sessions
     rope_scaling = profile.rope_scaling if rope_scaling is None else rope_scaling
     validate_rope_scaling(rope_scaling)
@@ -125,7 +252,7 @@ def build_server_cmd(*, engine: str, image: str, engine_args: list[str],
         raise ValueError('Select an available weight-placement profile.')
     if host_pool_mib is not None and not 0 <= host_pool_mib <= 49152:
         raise ValueError('Invalid per-GPU pinned host-memory budget.')
-    if speculation not in {'baseline', model.speculation}:
+    if speculation not in {'baseline', model.speculation} or (model.speculation == 'none' and speculation != 'baseline'):
         raise ValueError('The selected model does not include that drafter.')
     depth = 0 if speculation == 'baseline' else (model.draft_tokens if draft_tokens is None else draft_tokens)
     if depth == 'auto' and model.config_format != 'native-yaml':
@@ -139,29 +266,23 @@ def build_server_cmd(*, engine: str, image: str, engine_args: list[str],
     vision_enabled = model.vision if vision_enabled is None else vision_enabled
     if vision_enabled and not model.vision:
         raise ValueError('Image input is unavailable for this model profile.')
-    path = model_path.expanduser().resolve()
-    if path.suffix != '.rad' or not path.is_file() or path.stat().st_size != model.size_bytes:
-        raise ValueError('Download or repair the complete .rad container first.')
+    path = _complete_model_path(model, model_path)
+    if model.config_format == 'native-yaml':
+        if config_file is None:
+            raise ValueError('Select where Cockpit writes the Radiance configuration.')
+        config = build_radiance_config(
+            model=model, profile=profile, port=port,
+            tensor_parallel=tensor_parallel, context_size=context_size, sessions=sessions,
+            max_batched_tokens=max_batched_tokens, depth=depth, vision_enabled=vision_enabled,
+            thinking_effort=thinking_effort, api_key_env=api_key_env)
+        command = _native_command(engine=engine, image=image, engine_args=engine_args, bind=bind, port=port,
+                                  mounts=[(path, container_model_path(model))], config_file=config_file,
+                                  api_key_env=api_key_env)
+        return RadianceLaunch(command, config)
     command = [engine, 'run', '--rm', '-it', '--name', CONTAINER_NAME]
     command.extend(upgrade_groups_for_podman(engine, list(engine_args)))
     if engine == 'podman':
         command += ['--security-opt', 'label=disable', '--userns=keep-id']
-    bind = f'[{address}]' if address.version == 6 else str(address)
-    if model.config_format == 'native-yaml':
-        model_file = f'/models/{model.filename}'
-        command += ['-p', f'{bind}:{port}:{port}', '-v', f'{path}:{model_file}:ro']
-        if api_key_env:
-            command += ['-e', api_key_env]
-        config = build_radiance_config(
-            model=model, profile=profile, model_file=model_file, port=port,
-            tensor_parallel=tensor_parallel, context_size=context_size, sessions=sessions,
-            max_batched_tokens=max_batched_tokens, depth=depth, vision_enabled=vision_enabled,
-            thinking_effort=thinking_effort, api_key_env=api_key_env)
-        return command + [image, 'bash', '-c',
-                          f'set -e; printf "%s" "$1" > {CONFIG_PATH}; '
-                          f'radiance --config {CONFIG_PATH} --check; '
-                          f'exec radiance --config {CONFIG_PATH}',
-                          'radiance-cockpit-launch', config]
     command += ['-p', f'{bind}:{port}:{port}', '-v', f'{path}:/models/model.rad:ro', image]
     if model.config_format == 'yaml':
         command += ['bash', '-c',
@@ -201,4 +322,4 @@ def build_server_cmd(*, engine: str, image: str, engine_args: list[str],
         command += ['--mm-max-patches', '0']
     if thinking_effort != 'auto':
         command += ['--reasoning-effort', thinking_effort]
-    return command
+    return RadianceLaunch(command)

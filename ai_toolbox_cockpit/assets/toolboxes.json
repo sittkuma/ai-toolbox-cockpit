@@ -1876,6 +1876,24 @@
       }
     },
     {
+      "id": "r9700-radiance-2-4-1",
+      "backend": "radiance",
+      "name": "Radiance 2.4.1",
+      "container_name": "radiance-2.4.1",
+      "group": "Dev/Experimental Toolboxes",
+      "image": "docker.io/stilldeadcode/radiance:2.4.1",
+      "channel": "experimental",
+      "maturity": "experimental",
+      "description": "Official Radiance 2.4.1 server image for R9700, ROCm 10.1. Multi-model fleets with Qwen3.8-27B IQ8R, MiniCPM5-2B IQ8R and the Qwen3-Embedding / Qwen3-Reranker 4B checkpoints.",
+      "runtime_profile": "amd-rocm",
+      "toolbox_compatible": false,
+      "features": {
+        "interactive": "unavailable",
+        "models": "experimental",
+        "server": "experimental"
+      }
+    },
+    {
       "id": "intel-b70-vllm-upstream",
       "backend": "vllm",
       "name": "B70 upstream vLLM",
@@ -2306,6 +2324,7 @@
         "r9700-ggz14-mxfp4-tp1",
         "r9700-tcclaviger-flash-next-tp2",
         "r9700-radiance-rocm-10-1",
+        "r9700-radiance-2-4-1",
         "r9700-affinity-rocm-10-1",
         "r9700-hipfire-rocm-10-1",
         "r9700-strata-rocm-10-1"

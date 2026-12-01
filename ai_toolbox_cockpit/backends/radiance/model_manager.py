@@ -45,6 +45,7 @@ class RadianceServingProfile:
     gpu_headroom_mib: int | None = None
     load_timeout_s: int | None = None
     vision_tower_placement: str | None = None
+    max_batched_tokens: int | None = None
 
     @classmethod
     def from_entry(cls, entry: dict) -> 'RadianceServingProfile':
@@ -85,6 +86,8 @@ class RadianceServingProfile:
                 raise ValueError(f'Invalid Radiance {field}.')
         if profile.load_timeout_s is not None and (type(profile.load_timeout_s) is not int or profile.load_timeout_s < 1):
             raise ValueError('Invalid Radiance load timeout.')
+        if profile.max_batched_tokens is not None and (type(profile.max_batched_tokens) is not int or profile.max_batched_tokens < 1):
+            raise ValueError('Invalid Radiance prefill token limit.')
         if profile.prefill_interleave is not None and (
             not isinstance(profile.prefill_interleave, str)
             or not re.fullmatch(r'(?:auto:)?[0-9]+', profile.prefill_interleave)
@@ -117,6 +120,17 @@ class RadianceModel:
     config_format: str = 'cli'
     kv_cache_dtype: str = 'fp8'
     served_model_name: str | None = None
+    task: str = 'chat'
+    files: tuple[tuple[str, int], ...] = ()
+
+    @property
+    def is_checkpoint(self) -> bool:
+        """True for a Hugging Face checkpoint directory rather than one .rad file."""
+        return bool(self.files)
+
+    @property
+    def config_name(self) -> str:
+        return self.served_model_name or self.id
 
     def available_profiles(self) -> tuple[RadianceServingProfile, ...]:
         if self.default_profile != 'default':
@@ -136,6 +150,18 @@ class RadianceModel:
     @classmethod
     def from_entry(cls, entry: dict) -> 'RadianceModel':
         values = {key: entry[key] for key in cls.__dataclass_fields__ if key in entry}
+        values.setdefault('filename', '')
+        raw_files = values.get('files', ())
+        if not isinstance(raw_files, (list, tuple)):
+            raise ValueError('Invalid Radiance checkpoint file list.')
+        files = []
+        for item in raw_files:
+            if isinstance(item, dict):
+                item = (item.get('path'), item.get('size_bytes'))
+            if not isinstance(item, (list, tuple)) or len(item) != 2:
+                raise ValueError('Invalid Radiance checkpoint file.')
+            files.append((item[0], item[1]))
+        values['files'] = tuple(files)
         raw_profiles = values.get('serving_profiles', ())
         if not isinstance(raw_profiles, (list, tuple)):
             raise ValueError('Invalid Radiance serving profile list.')
@@ -154,15 +180,31 @@ class RadianceModel:
         model = cls(**values)
         if not re.fullmatch(r'[0-9a-f]{40}', model.revision):
             raise ValueError('Radiance models require an immutable repository revision.')
-        for path in (model.directory, model.filename):
-            if not path or PurePosixPath(path).is_absolute() or '..' in PurePosixPath(path).parts or '\\' in path or path.startswith('-'):
+        paths = [model.directory, *(path for path, _ in model.files)] if model.files else [model.directory, model.filename]
+        for path in paths:
+            if not isinstance(path, str) or not path or PurePosixPath(path).is_absolute() or '..' in PurePosixPath(path).parts or '\\' in path or path.startswith('-'):
                 raise ValueError('Radiance model paths must be safe relative paths.')
-        if not model.filename.endswith('.rad') or len(PurePosixPath(model.filename).parts) != 1:
+        if model.files:
+            names = [path for path, _ in model.files]
+            if model.filename or len(set(names)) != len(names) or 'config.json' not in names \
+                    or not any(name.endswith('.safetensors') for name in names):
+                raise ValueError('Radiance checkpoints need config.json and safetensors weights.')
+            if any(type(size) is not int or size <= 0 for _, size in model.files):
+                raise ValueError('Radiance checkpoint files require exact positive sizes.')
+            if model.size_bytes != sum(size for _, size in model.files):
+                raise ValueError('Radiance checkpoint size must equal the sum of its files.')
+        elif not model.filename.endswith('.rad') or len(PurePosixPath(model.filename).parts) != 1:
             raise ValueError('Select a compatible single-file .rad model container.')
         if type(model.size_bytes) is not int or model.size_bytes <= 0:
             raise ValueError('Radiance models require an exact positive file size.')
-        if model.speculation not in {'mtp', 'dflash2', 'dspark'} or not valid_draft_tokens(model.draft_tokens):
+        if model.speculation not in {'mtp', 'dflash2', 'dspark', 'none'} or not valid_draft_tokens(model.draft_tokens):
             raise ValueError('Invalid bundled Radiance draft profile.')
+        if model.task not in {'chat', 'embedding', 'rerank'}:
+            raise ValueError('Invalid Radiance model task.')
+        if model.task != 'chat' and (model.speculation != 'none' or model.vision or model.config_format != 'native-yaml'):
+            raise ValueError('Radiance embedding and rerank models use native YAML without drafting or image input.')
+        if model.files and model.config_format != 'native-yaml':
+            raise ValueError('Radiance checkpoint directories need a native YAML Radiance model.')
         if isinstance(model.tensor_parallel, bool) or model.tensor_parallel not in {1, 2, 4}:
             raise ValueError('Invalid qualified Radiance GPU layout.')
         if model.ngram_placement not in {'auto', 'ram', 'disk'}:
@@ -217,8 +259,26 @@ def get_model(model_id: str) -> RadianceModel:
     raise ValueError('Select a curated Radiance model.')
 
 
+def missing_files(model: RadianceModel, directory: Path | None = None) -> list[tuple[str, int]]:
+    """Return the (path, size) entries that are absent or incomplete locally."""
+    if not model.is_checkpoint:
+        return [] if resolved_path(model, directory) else [(model.filename, model.size_bytes)]
+    root = (directory if directory is not None else get_models_dir()) / model.directory
+    missing = []
+    for path, size in model.files:
+        try:
+            complete = (root / path).is_file() and (root / path).stat().st_size == size
+        except OSError:
+            complete = False
+        if not complete:
+            missing.append((path, size))
+    return missing
+
+
 def resolved_path(model: RadianceModel, directory: Path | None = None) -> Path | None:
     root = directory if directory is not None else get_models_dir()
+    if model.is_checkpoint:
+        return None if missing_files(model, root) else (root / model.directory).resolve()
     for candidate in (root / model.directory / model.filename, root / model.filename):
         try:
             if candidate.is_file() and candidate.stat().st_size == model.size_bytes:
@@ -235,5 +295,6 @@ def model_status(model: RadianceModel, directory: Path | None = None) -> str:
 def download_command(model: RadianceModel, directory: Path) -> list[str]:
     sibling = Path(sys.executable).with_name('hf')
     hf = str(sibling) if sibling.is_file() else (shutil.which('hf') or 'hf')
-    return huggingface_download_command([hf, 'download', model.repo, model.filename, '--revision', model.revision,
+    names = [path for path, _ in getattr(model, 'files', ())] or [model.filename]
+    return huggingface_download_command([hf, 'download', model.repo, *names, '--revision', model.revision,
             '--local-dir', str(directory.expanduser().resolve() / model.directory)])

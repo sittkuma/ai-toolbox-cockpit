@@ -159,6 +159,7 @@ def test_version_selection_follows_model_and_missing_matching_image_disables_sta
 @pytest.mark.parametrize('key_set', [False, True])
 def test_iq8r_native_profile_controls_and_start_generate_podman_config(tmp_path, key_set):
     from types import SimpleNamespace
+    from ai_toolbox_cockpit.backends.radiance.server_runner import RadianceLaunch
     from textual.widgets import Static
     iq8r = 'radiance-qwen38-27b-iq8r-dflash-c127a341'
     flash = 'radiance-qwen38-flash-iqrv4-679c9432'
@@ -175,7 +176,7 @@ def test_iq8r_native_profile_controls_and_start_generate_podman_config(tmp_path,
         environment = {'RADIANCE_API_KEY': 'test-secret'} if key_set else {}
         with patch(module + '.detect_container_engines', return_value=[SimpleNamespace(value='podman')]), \
              patch(module + '.resolved_path', return_value=target), \
-             patch(module + '.build_server_cmd', side_effect=lambda **kw: ['podman', 'run', repr(kw)]) as build, \
+             patch(module + '.build_server_launch', side_effect=lambda **kw: RadianceLaunch(['podman', 'run', repr(kw)], 'models: {}\n')) as build, \
              patch.dict('os.environ', environment, clear=False):
             if not key_set:
                 import os
@@ -193,7 +194,7 @@ def test_iq8r_native_profile_controls_and_start_generate_podman_config(tmp_path,
                     assert app.query_one(f'#radiance-{key}', Input).value == value
                 assert not app.query_one('#radiance-sessions', Input).disabled
                 assert app.query_one('#radiance-apikey-row').display
-                assert not app.query_one('#radiance-scaling').display
+                assert not app.query_one('#radiance-scaling-row').display
                 apikey = app.query_one('#radiance-apikey', SearchableSelect)
                 assert apikey.value == ('env' if key_set else 'off')
                 app.push_screen = lambda screen, callback=None: pushed.append(screen)
@@ -243,4 +244,101 @@ def test_minicpm_dual_gpu_profile_shows_dspark_and_text_only_controls():
                 vision = app.query_one('#radiance-vision', SearchableSelect)
                 assert vision.value == 'disabled' and vision.disabled
                 assert app.query_one('#radiance-apikey-row').display
+    asyncio.run(check())
+
+
+def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path):
+    from types import SimpleNamespace
+    from textual.widgets import Static
+    from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
+    from ai_toolbox_cockpit.backends.radiance.server import SINGLE_MODEL_ROWS, radiance_config_file
+    from ai_toolbox_cockpit.backends.radiance.server_runner import RadianceLaunch
+    fleet, = load_fleets()
+    save_backend_settings('radiance', {'model': 'radiance-qwen38-27b-iq8r-dflash-c127a341'})
+    pushed = []
+    class TestApp(App):
+        active_platform_id = 'r9700'
+        toolbox_catalog = load_toolbox_catalog()
+        def compose(self):
+            yield RadianceServerPanel(id='panel')
+    async def check():
+        module = 'ai_toolbox_cockpit.backends.radiance.server'
+        with patch(module + '.detect_container_engines', return_value=[SimpleNamespace(value='podman')]), \
+             patch(module + '.resolved_path', side_effect=lambda model, root=None: tmp_path / model.id), \
+             patch(module + '.build_fleet_launch', side_effect=lambda **kw: RadianceLaunch(['podman', 'run'], 'models: {}\n')) as build, \
+             patch(module + '.run_foreground_server') as run:
+            app = TestApp()
+            async with app.run_test(size=(160, 60)) as pilot:
+                await pilot.pause()
+                layout = app.query_one('#radiance-layout', SearchableSelect)
+                assert layout.value == 'single'
+                assert app.query_one('#radiance-model-row').display
+                layout.value = fleet.id
+                await pilot.pause()
+                assert all(not app.query_one(selector).display for selector in SINGLE_MODEL_ROWS)
+                assert app.query_one('#radiance-apikey-row').display
+                summary = str(app.query_one('#radiance-fleet-summary', Static).render())
+                assert 'qwen3.8-27b' in summary and 'always loaded' in summary
+                assert 'qwen3-reranker-4b' in summary and 'GPU 1' in summary
+                image = app.query_one('#radiance-image', SearchableSelect)
+                assert [value for _, value in image._options] == ['r9700-radiance-2-4-1']
+                context = app.query_one('#radiance-fleet-context-0-0', Input)
+                assert context.display or app.query_one('#radiance-fleet-context-row-0-0').display
+                assert context.value == '256000'
+                assert app.query_one('#radiance-fleet-context-0-1', Input).value == '32768'
+                context.value = '1000001'
+                panel = app.query_one('#panel', RadianceServerPanel)
+                app.push_screen = lambda screen, callback=None: pushed.append((screen, callback))
+                panel.start()
+                kwargs = build.call_args.kwargs
+                assert kwargs['context_sizes']['radiance-qwen38-27b-iq8r-dflash-c127a341'] == 1000001
+                assert kwargs['context_sizes']['radiance-qwen3-reranker-4b-22e68366'] == 32768
+                assert kwargs['fleet'].id == fleet.id
+                assert kwargs['image'] == 'docker.io/stilldeadcode/radiance:2.4.1'
+                assert kwargs['config_file'] == radiance_config_file()
+                assert set(kwargs['model_paths']) == {member.model_id for member in fleet.members}
+                assert 'models: {}' in pushed[0][0].message
+                app.suspend = lambda: __import__('contextlib').nullcontext()
+                pushed[0][1](True)
+                assert radiance_config_file().read_text() == 'models: {}\n'
+                assert run.called
+                layout.value = 'single'
+                await pilot.pause()
+                assert app.query_one('#radiance-model-row').display
+                assert not app.query_one('#radiance-fleet-summary').display
+                assert not app.query_one('#radiance-fleet-context-row-0-0').display
+            reopened = TestApp()
+            async with reopened.run_test(size=(160, 60)) as pilot:
+                await pilot.pause()
+                assert reopened.query_one('#radiance-layout', SearchableSelect).value == fleet.id
+                assert reopened.query_one('#radiance-fleet-context-0-0', Input).value == '1000001'
+                assert reopened.query_one('#radiance-fleet-context-row-0-0').display
+                reopened.query_one('#panel', RadianceServerPanel).refresh_model_inventory()
+                await pilot.pause()
+                assert reopened.query_one('#radiance-fleet-context-0-0', Input).value == '1000001'
+    asyncio.run(check())
+
+
+def test_embedding_model_offers_no_drafter_or_thinking_controls():
+    from types import SimpleNamespace
+    save_backend_settings('radiance', {'model': 'radiance-qwen3-embedding-4b-5cf2132a'})
+    class TestApp(App):
+        active_platform_id = 'r9700'
+        toolbox_catalog = load_toolbox_catalog()
+        def compose(self):
+            yield RadianceServerPanel(id='panel')
+    async def check():
+        module = 'ai_toolbox_cockpit.backends.radiance.server'
+        with patch(module + '.detect_container_engines', return_value=[SimpleNamespace(value='podman')]):
+            app = TestApp()
+            async with app.run_test(size=(140, 60)) as pilot:
+                await pilot.pause()
+                speculation = app.query_one('#radiance-speculation', SearchableSelect)
+                assert [label for label, _ in speculation._options] == ['Disabled']
+                assert speculation.disabled and app.query_one('#radiance-draft-tokens', Input).disabled
+                assert app.query_one('#radiance-thinking', SearchableSelect).disabled
+                assert app.query_one('#radiance-vision', SearchableSelect).disabled
+                assert [value for _, value in app.query_one('#radiance-image', SearchableSelect)._options] == ['r9700-radiance-2-4-1']
+                for key, value in [('tp', '1'), ('context', '32768'), ('sessions', '8')]:
+                    assert app.query_one(f'#radiance-{key}', Input).value == value
     asyncio.run(check())

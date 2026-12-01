@@ -166,7 +166,9 @@ def test_catalogue_replaces_legacy_models_with_exact_qualified_iqrv4():
     models = load_models()
     assert [model.id for model in models] == ['radiance-qwen38-flash-iqrv4-679c9432',
                                               'radiance-qwen38-27b-iq8r-dflash-c127a341',
-                                              'radiance-minicpm5-2b-iq8r-5fdbcc99']
+                                              'radiance-minicpm5-2b-iq8r-5fdbcc99',
+                                              'radiance-qwen3-embedding-4b-5cf2132a',
+                                              'radiance-qwen3-reranker-4b-22e68366']
     model = models[0]
     assert model.revision == '679c943216e5a33da5f458b5da378586219e874b'
     assert model.size_bytes == 121678372864
@@ -308,18 +310,40 @@ def test_explicit_default_profile_preserves_measured_slot_allocation(launch, rad
 
 
 IQ8R_ID = 'radiance-qwen38-27b-iq8r-dflash-c127a341'
+MINICPM_ID = 'radiance-minicpm5-2b-iq8r-5fdbcc99'
+EMBED_ID = 'radiance-qwen3-embedding-4b-5cf2132a'
+RERANK_ID = 'radiance-qwen3-reranker-4b-22e68366'
+OFFICIAL_IMAGE = 'docker.io/stilldeadcode/radiance:2.4.1'
+
+
+def _rad(tmp_path, model_id):
+    from dataclasses import replace
+    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
+    model = replace(get_model(model_id), size_bytes=4)
+    target = tmp_path / model.filename
+    target.write_bytes(b'test')
+    return model, target
+
+
+def _checkpoint(tmp_path, model_id):
+    """A checkpoint fixture with tiny files standing in for the pinned ones."""
+    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
+    model = get_model(model_id)
+    model = RadianceModel.from_entry(dict(vars(model), files=[(path, 1) for path, _ in model.files],
+                                          size_bytes=len(model.files)))
+    root = tmp_path / model.directory
+    for path, _ in model.files:
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_bytes(b'x')
+    return model, root
 
 
 @pytest.fixture
 def iq8r_launch(tmp_path):
-    from dataclasses import replace
-    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
-    model = replace(get_model(IQ8R_ID), size_bytes=4)
-    target = tmp_path / model.filename
-    target.write_bytes(b'test')
+    model, target = _rad(tmp_path, IQ8R_ID)
     return dict(engine='podman', image='docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1',
                 engine_args=[], platform_id='r9700', model=model, model_path=target, port=18890,
-                speculation='dflash2')
+                speculation='dflash2', config_file=tmp_path / 'radiance.yaml')
 
 
 def test_iq8r_catalogue_record_is_pinned_to_two_gpu_low_ram_profile():
@@ -330,24 +354,23 @@ def test_iq8r_catalogue_record_is_pinned_to_two_gpu_low_ram_profile():
         'qwen3.8-27b-iq8r-dflash.rad', 30876340224)
     assert (model.speculation, model.draft_tokens, model.config_format, model.kv_cache_dtype) == (
         'dflash2', 'auto', 'native-yaml', 'i8')
-    assert model.toolbox_ids == ('r9700-radiance-rocm-10-1',)
+    assert model.toolbox_ids == ('r9700-radiance-rocm-10-1', 'r9700-radiance-2-4-1')
     profile = model.serving_profile()
     assert (profile.id, profile.tensor_parallel, profile.context_size, profile.default_sessions) == (
         'tp2-low-ram', 2, 256000, 2)
     assert (profile.embedding_placement, profile.vision_tower_placement) == ('vram', 'vram')
 
 
-def test_iq8r_generates_native_config_and_launches_it_in_podman(iq8r_launch):
-    cmd = build_server_cmd(**iq8r_launch, api_key_env='RADIANCE_API_KEY')
+def test_iq8r_mounts_generated_config_and_starts_radiance_without_a_shell(iq8r_launch, tmp_path):
+    from ai_toolbox_cockpit.backends.radiance.server_runner import build_server_launch
+    launch = build_server_launch(**iq8r_launch, api_key_env='RADIANCE_API_KEY')
+    cmd = launch.command
     image = cmd.index(iq8r_launch['image'])
-    assert cmd[image + 1:image + 3] == ['bash', '-c']
-    script = cmd[image + 3]
-    assert 'rad-yaml' not in script
-    assert script.startswith('set -e; printf "%s" "$1" > /tmp/radiance-cockpit.yaml;')
-    assert 'radiance --config /tmp/radiance-cockpit.yaml --check;' in script
-    assert script.endswith('exec radiance --config /tmp/radiance-cockpit.yaml')
-    assert cmd[image + 4] == 'radiance-cockpit-launch'
-    assert cmd[-1] == """server:
+    assert cmd[image - 2:image] == ['--entrypoint', 'radiance']
+    assert cmd[image + 1:] == ['--config', '/etc/radiance/radiance.yaml']
+    assert 'bash' not in cmd and '--init' in cmd
+    assert f"{(tmp_path / 'radiance.yaml').resolve()}:/etc/radiance/radiance.yaml:ro" in cmd
+    assert launch.config == """server:
   host: 0.0.0.0
   port: 18890
   api-key-env: RADIANCE_API_KEY
@@ -373,10 +396,17 @@ models:
     assert cmd.index('-e') < image
 
 
+def test_native_launch_requires_a_config_file(iq8r_launch):
+    iq8r_launch.pop('config_file')
+    with pytest.raises(ValueError, match='configuration'):
+        build_server_cmd(**iq8r_launch)
+
+
 def test_iq8r_without_api_key_omits_server_authentication(iq8r_launch):
-    cmd = build_server_cmd(**iq8r_launch)
-    assert '-e' not in cmd
-    assert 'api-key-env' not in cmd[-1]
+    from ai_toolbox_cockpit.backends.radiance.server_runner import build_server_launch
+    launch = build_server_launch(**iq8r_launch)
+    assert '-e' not in launch.command
+    assert 'api-key-env' not in launch.config
     with pytest.raises(ValueError, match='RADIANCE_API_KEY'):
         build_server_cmd(**iq8r_launch, api_key_env='OTHER_KEY')
 
@@ -384,8 +414,9 @@ def test_iq8r_without_api_key_omits_server_authentication(iq8r_launch):
 @pytest.mark.parametrize('mode,depth,expected', [('dflash2', None, None), ('dflash2', 'auto', None),
                                                   ('dflash2', 5, '5'), ('baseline', None, '0')])
 def test_iq8r_speculative_decoding_reaches_config(iq8r_launch, mode, depth, expected):
+    from ai_toolbox_cockpit.backends.radiance.server_runner import build_server_launch
     iq8r_launch['speculation'] = mode
-    config = build_server_cmd(**iq8r_launch, draft_tokens=depth)[-1]
+    config = build_server_launch(**iq8r_launch, draft_tokens=depth).config
     if expected is None:
         assert 'num-speculative-tokens' not in config
     else:
@@ -393,41 +424,11 @@ def test_iq8r_speculative_decoding_reaches_config(iq8r_launch, mode, depth, expe
 
 
 def test_iq8r_explicit_context_concurrency_and_request_options_reach_config(iq8r_launch):
-    config = build_server_cmd(**iq8r_launch, context_size=1000001, sessions=8,
-                              vision_enabled=False, thinking_effort='xhigh')[-1]
+    from ai_toolbox_cockpit.backends.radiance.server_runner import build_server_launch
+    config = build_server_launch(**iq8r_launch, context_size=1000001, sessions=8,
+                                 vision_enabled=False, thinking_effort='xhigh').config
     for line in ('max-model-len: 1000001', 'max-num-seqs: 8', 'mm-max-patches: 0', 'reasoning-effort: xhigh'):
         assert f'    {line}\n' in config
-
-
-def test_automatic_draft_tokens_require_native_config(launch):
-    with pytest.raises(ValueError, match='Automatic draft tokens'):
-        build_server_cmd(**launch, speculation='dflash2', draft_tokens='auto')
-
-
-@pytest.mark.parametrize('field,value', [('gpu_headroom_mib', 160), ('load_timeout_s', 600),
-                                        ('vision_tower_placement', 'vram')])
-def test_native_config_profile_fields_need_native_yaml_model(model, field, value):
-    profile = dict(id='native', name='Native', tensor_parallel=2, **{field: value})
-    with pytest.raises(ValueError, match='native YAML'):
-        RadianceModel.from_entry(dict(vars(model), serving_profiles=[profile]))
-    RadianceModel.from_entry(dict(vars(model), config_format='native-yaml', serving_profiles=[profile]))
-
-
-@pytest.mark.parametrize('field,value', [('gpu_headroom_mib', -1), ('load_timeout_s', 0),
-                                        ('load_timeout_s', True), ('vision_tower_placement', 'disk')])
-def test_native_config_profile_fields_validate(model, field, value):
-    profile = dict(id='native', name='Native', tensor_parallel=2, **{field: value})
-    with pytest.raises(ValueError):
-        RadianceModel.from_entry(dict(vars(model), config_format='native-yaml', serving_profiles=[profile]))
-
-
-@pytest.mark.parametrize('name', ['bad name', 'x: y', '-flag', ''])
-def test_served_model_name_is_a_safe_config_key(model, name):
-    with pytest.raises(ValueError, match='served model name'):
-        RadianceModel.from_entry(dict(vars(model), served_model_name=name))
-
-
-MINICPM_ID = 'radiance-minicpm5-2b-iq8r-5fdbcc99'
 
 
 def test_minicpm_catalogue_record_offers_only_the_dual_gpu_profile():
@@ -443,15 +444,12 @@ def test_minicpm_catalogue_record_offers_only_the_dual_gpu_profile():
 
 
 def test_minicpm_generates_dual_gpu_low_ram_config(tmp_path):
-    from dataclasses import replace
-    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
-    model = replace(get_model(MINICPM_ID), size_bytes=4)
-    target = tmp_path / model.filename
-    target.write_bytes(b'test')
-    cmd = build_server_cmd(engine='podman', image='docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1',
-                           engine_args=[], platform_id='r9700', model=model, model_path=target,
-                           port=18890, speculation='dspark', vision_enabled=False)
-    assert cmd[-1] == """server:
+    from ai_toolbox_cockpit.backends.radiance.server_runner import build_server_launch
+    model, target = _rad(tmp_path, MINICPM_ID)
+    common = dict(engine='podman', image=OFFICIAL_IMAGE, engine_args=[], platform_id='r9700',
+                  model=model, model_path=target, config_file=tmp_path / 'radiance.yaml')
+    launch = build_server_launch(**common, port=18890, speculation='dspark', vision_enabled=False)
+    assert launch.config == """server:
   host: 0.0.0.0
   port: 18890
 memory:
@@ -469,8 +467,238 @@ models:
     max-num-batched-tokens: 2048
 """
     with pytest.raises(ValueError):
-        build_server_cmd(engine='podman', image='example/radiance:test', engine_args=[],
-                         platform_id='r9700', model=model, model_path=target, tensor_parallel=1)
+        build_server_cmd(**common, tensor_parallel=1)
     with pytest.raises(ValueError, match='Image input'):
-        build_server_cmd(engine='podman', image='example/radiance:test', engine_args=[],
-                         platform_id='r9700', model=model, model_path=target, vision_enabled=True)
+        build_server_cmd(**common, vision_enabled=True)
+
+
+@pytest.mark.parametrize('model_id,repo,revision,task,size', [
+    (EMBED_ID, 'Qwen/Qwen3-Embedding-4B', '5cf2132abc99cad020ac570b19d031efec650f2b', 'embedding', 8059521975),
+    (RERANK_ID, 'Qwen/Qwen3-Reranker-4B', '22e683669bc0f0bd69640a1354a6d0aebcfeede5', 'rerank', 8059548421)])
+def test_retrieval_checkpoints_are_pinned_complete_file_sets(model_id, repo, revision, task, size):
+    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
+    model = get_model(model_id)
+    assert (model.repo, model.revision, model.task, model.size_bytes) == (repo, revision, task, size)
+    assert model.is_checkpoint and model.filename == ''
+    assert sum(file_size for _, file_size in model.files) == size
+    assert {'config.json', 'tokenizer.json', 'model-00001-of-00002.safetensors',
+            'model-00002-of-00002.safetensors'} <= {path for path, _ in model.files}
+    assert (model.speculation, model.vision, model.tensor_parallel) == ('none', False, 1)
+    assert model.toolbox_ids == ('r9700-radiance-2-4-1',)
+
+
+def test_checkpoint_download_is_revision_pinned_and_lists_every_file(tmp_path):
+    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
+    model = get_model(EMBED_ID)
+    cmd = download_command(model, tmp_path)
+    assert cmd[2] == 'Qwen/Qwen3-Embedding-4B'
+    assert cmd[3:3 + len(model.files)] == [path for path, _ in model.files]
+    assert cmd[cmd.index('--revision') + 1] == model.revision
+    assert cmd[cmd.index('--local-dir') + 1] == str(tmp_path / model.directory)
+
+
+def test_checkpoint_is_ready_only_when_every_file_has_its_size(tmp_path):
+    from ai_toolbox_cockpit.backends.radiance.model_manager import missing_files
+    model, root = _checkpoint(tmp_path, RERANK_ID)
+    assert resolved_path(model, tmp_path) == root.resolve()
+    (root / 'config.json').write_bytes(b'')
+    assert resolved_path(model, tmp_path) is None
+    assert missing_files(model, tmp_path) == [('config.json', 1)]
+
+
+def test_embedding_checkpoint_single_launch_mounts_the_directory(tmp_path):
+    from ai_toolbox_cockpit.backends.radiance.server_runner import build_server_launch
+    model, root = _checkpoint(tmp_path, EMBED_ID)
+    launch = build_server_launch(engine='podman', image=OFFICIAL_IMAGE, engine_args=[], platform_id='r9700',
+                                 model=model, model_path=root, port=18890, config_file=tmp_path / 'r.yaml')
+    assert f'{root.resolve()}:/models/{model.directory}:ro' in launch.command
+    assert launch.config == f"""server:
+  host: 0.0.0.0
+  port: 18890
+memory:
+  gpu-headroom-mib: 160
+scheduler:
+  load-timeout: 600s
+models:
+  qwen3-embedding-4b:
+    model: /models/{model.directory}
+    tp: 1
+    max-num-seqs: 8
+    max-model-len: 32768
+    max-num-batched-tokens: 8192
+"""
+    with pytest.raises(ValueError, match='drafter'):
+        build_server_cmd(engine='podman', image=OFFICIAL_IMAGE, engine_args=[], platform_id='r9700',
+                         model=model, model_path=root, speculation='mtp', config_file=tmp_path / 'r.yaml')
+
+
+@pytest.mark.parametrize('change', [dict(files=[('model.safetensors', 1)]), dict(files=[('config.json', 1)]),
+                                    dict(files=[('config.json', 1), ('../x.safetensors', 1)]),
+                                    dict(files=[('config.json', 0), ('w.safetensors', 1)]),
+                                    dict(config_format='yaml'), dict(speculation='mtp'), dict(task='chat-ish')])
+def test_checkpoint_records_validate(change):
+    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
+    entry = dict(vars(get_model(EMBED_ID)), **change)
+    if 'files' in change:
+        entry['size_bytes'] = sum(size for _, size in change['files']) or 1
+    with pytest.raises(ValueError):
+        RadianceModel.from_entry(entry)
+
+
+FLEET_CONFIG = """server:
+  host: 0.0.0.0
+  port: 18890
+  api-key-env: RADIANCE_API_KEY
+memory:
+  gpu-headroom-mib: 160
+scheduler:
+  load-timeout: 600s
+models:
+  qwen3.8-27b:
+    model: /models/qwen3.8-27b-iq8r-dflash.rad
+    tp: 2
+    pin: true
+    priority: 100
+    max-num-seqs: 1
+    max-model-len: 256000
+    kv-cache-dtype: i8
+    embedding-placement: vram
+    vision-tower-placement: vram
+    max-num-batched-tokens: 2048
+  minicpm5-2b:
+    model: /models/minicpm5-2b-iq8r.rad
+    tp: 2
+    priority: 10
+    ttl: 15m
+    park:
+      ram: never
+    max-num-seqs: 2
+    max-model-len: 32768
+    kv-cache-dtype: i8
+    embedding-placement: vram
+    max-num-batched-tokens: 2048
+  qwen3-embedding-4b:
+    model: /models/qwen3-embedding-4b-5cf2132a
+    tp: 1
+    cards: [0]
+    priority: 10
+    ttl: 15m
+    park:
+      ram: never
+    max-num-seqs: 8
+    max-model-len: 32768
+    max-num-batched-tokens: 8192
+  qwen3-reranker-4b:
+    model: /models/qwen3-reranker-4b-22e68366
+    tp: 1
+    cards: [1]
+    priority: 10
+    ttl: 15m
+    park:
+      ram: never
+    max-num-seqs: 8
+    max-model-len: 32768
+    max-num-batched-tokens: 8192
+"""
+
+
+def test_fleet_keeps_27b_pinned_and_shares_one_priority_among_on_demand_models():
+    from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
+    fleet, = load_fleets()
+    assert fleet.toolbox_ids == ('r9700-radiance-2-4-1',)
+    members = {member.model_id: member for member in fleet.members}
+    assert members[IQ8R_ID].pin and members[IQ8R_ID].sessions == 1 and members[IQ8R_ID].context_size == 256000
+    on_demand = [members[key] for key in (MINICPM_ID, EMBED_ID, RERANK_ID)]
+    assert not any(member.pin for member in on_demand)
+    assert {member.priority for member in on_demand} == {10} and members[IQ8R_ID].priority > 10
+    assert (members[MINICPM_ID].tensor_parallel, members[MINICPM_ID].context_size) == (2, 32768)
+    assert (members[EMBED_ID].cards, members[RERANK_ID].cards) == ((0,), (1,))
+
+
+def test_fleet_launch_mounts_every_model_and_generates_the_fleet_config(tmp_path):
+    from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
+    from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_launch
+    fleet, = load_fleets()
+    models, paths = {}, {}
+    for model_id in (IQ8R_ID, MINICPM_ID):
+        model, target = _rad(tmp_path, model_id)
+        models[model_id], paths[model_id] = model, target
+    for model_id in (EMBED_ID, RERANK_ID):
+        model, root = _checkpoint(tmp_path, model_id)
+        models[model_id], paths[model_id] = model, root
+    launch = build_fleet_launch(engine='podman', image=OFFICIAL_IMAGE, engine_args=[], platform_id='r9700',
+                                fleet=fleet, models=models, model_paths=paths, config_file=tmp_path / 'r.yaml',
+                                port=18890, api_key_env='RADIANCE_API_KEY')
+    assert launch.config == FLEET_CONFIG
+    cmd = launch.command
+    assert cmd[-4:] == ['radiance', OFFICIAL_IMAGE, '--config', '/etc/radiance/radiance.yaml']
+    for model_id, target in paths.items():
+        model = models[model_id]
+        inside = f'/models/{model.directory}' if model.is_checkpoint else f'/models/{model.filename}'
+        assert f'{target.resolve()}:{inside}:ro' in cmd
+    del paths[RERANK_ID]
+    with pytest.raises(ValueError, match='Qwen3-Reranker-4B'):
+        build_fleet_launch(engine='podman', image=OFFICIAL_IMAGE, engine_args=[], platform_id='r9700',
+                           fleet=fleet, models=models, model_paths=paths, config_file=tmp_path / 'r.yaml')
+
+
+@pytest.mark.parametrize('context', [256001, 1000001, 4000000])
+def test_fleet_context_overrides_above_defaults_reach_config_unchanged(context):
+    from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
+    from ai_toolbox_cockpit.backends.radiance.model_manager import load_models
+    from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_config
+    fleet, = load_fleets()
+    config = build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
+                                api_key_env=None, context_sizes={IQ8R_ID: context, EMBED_ID: context + 1})
+    section = config.split('  qwen3.8-27b:\n', 1)[1].split('  minicpm5-2b:\n', 1)[0]
+    assert f'    max-model-len: {context}\n' in section
+    assert f'    max-model-len: {context + 1}\n' in config.split('  qwen3-embedding-4b:\n', 1)[1]
+    for bad in (0, -1, True, '1000'):
+        with pytest.raises(ValueError, match='Context'):
+            build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
+                               api_key_env=None, context_sizes={IQ8R_ID: bad})
+
+
+@pytest.mark.parametrize('change', [
+    dict(members=[]), dict(toolbox_ids=[]), dict(id='Bad ID'),
+    dict(members=[dict(model_id=IQ8R_ID, profile='tp2-low-ram', tensor_parallel=2, priority=1)]),
+    dict(members=[dict(model_id='missing', tensor_parallel=1, pin=True)]),
+    dict(members=[dict(model_id=IQ8R_ID, profile='tp2-low-ram', tensor_parallel=2, pin=True, idle_unload='15m')]),
+    dict(members=[dict(model_id=IQ8R_ID, profile='tp2-low-ram', tensor_parallel=2, pin=True, cards=[0])]),
+    dict(members=[dict(model_id=EMBED_ID, profile='tp1', tensor_parallel=1, pin=True, idle_unload='soon')]),
+])
+def test_fleet_records_validate(change):
+    from ai_toolbox_cockpit.backends.radiance.fleet import RadianceFleet
+    from ai_toolbox_cockpit.catalog import load_model_catalog
+    entry = dict(load_model_catalog().backends['radiance'].config['fleets'][0], **change)
+    with pytest.raises(ValueError):
+        RadianceFleet.from_entry(entry)
+
+
+def test_automatic_draft_tokens_require_native_config(launch):
+    with pytest.raises(ValueError, match='Automatic draft tokens'):
+        build_server_cmd(**launch, speculation='dflash2', draft_tokens='auto')
+
+
+@pytest.mark.parametrize('field,value', [('gpu_headroom_mib', 160), ('load_timeout_s', 600),
+                                        ('vision_tower_placement', 'vram')])
+def test_native_config_profile_fields_need_native_yaml_model(model, field, value):
+    profile = dict(id='native', name='Native', tensor_parallel=2, **{field: value})
+    with pytest.raises(ValueError, match='native YAML'):
+        RadianceModel.from_entry(dict(vars(model), serving_profiles=[profile]))
+    RadianceModel.from_entry(dict(vars(model), config_format='native-yaml', serving_profiles=[profile]))
+
+
+@pytest.mark.parametrize('field,value', [('gpu_headroom_mib', -1), ('load_timeout_s', 0),
+                                        ('load_timeout_s', True), ('vision_tower_placement', 'disk'),
+                                        ('max_batched_tokens', 0)])
+def test_native_config_profile_fields_validate(model, field, value):
+    profile = dict(id='native', name='Native', tensor_parallel=2, **{field: value})
+    with pytest.raises(ValueError):
+        RadianceModel.from_entry(dict(vars(model), config_format='native-yaml', serving_profiles=[profile]))
+
+
+@pytest.mark.parametrize('name', ['bad name', 'x: y', '-flag', ''])
+def test_served_model_name_is_a_safe_config_key(model, name):
+    with pytest.raises(ValueError, match='served model name'):
+        RadianceModel.from_entry(dict(vars(model), served_model_name=name))

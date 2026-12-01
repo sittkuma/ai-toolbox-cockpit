@@ -15,7 +15,7 @@ from ai_toolbox_cockpit.runtime.terminal import pause_after_failure
 from ai_toolbox_cockpit.storage import disk_space_for_path, disk_space_text, download_space_note
 from ai_toolbox_cockpit.widgets import ConfirmModal, HfTokenModal, SearchableSelect
 
-from .model_manager import (get_model, get_models_dir, download_command, resolved_path,
+from .model_manager import (get_model, get_models_dir, download_command, missing_files,
                             load_models, save_models_dir, RadianceModel)
 
 
@@ -30,7 +30,7 @@ def get_bundle(model_id):
 def incomplete_files(model, directory):
     if isinstance(model, dict):
         model = RadianceModel.from_entry(model)
-    return [] if resolved_path(model, directory) else [{'size_bytes': model.size_bytes}]
+    return [{'path': path, 'size_bytes': size} for path, size in missing_files(model, directory)]
 
 
 def get_download_cmd(model, directory):
@@ -48,11 +48,11 @@ class RadianceModelPanel(BackendModelPanel):
         self._pending_directory = Path()
 
     def compose(self) -> ComposeResult:
-        yield Static("Radiance uses pinned .rad model containers with bundled vision and drafting tensors. "
-                     "Select the matching native model; GGUF and vLLM checkpoints use other backends.",
+        yield Static("Pinned Radiance .rad containers and Hugging Face checkpoints. "
+                     "GGUF and vLLM models use other backends.",
                      classes="panel-copy")
         with Vertical(classes="model-zone"):
-            yield Label("Curated Radiance bundles", classes="zone-title")
+            yield Label("Curated Radiance models", classes="zone-title")
             with Horizontal(classes="inline-row"):
                 yield Label("Model / precision", id="radiance-download-model-label", classes="inline-label")
                 yield SearchableSelect("Select Radiance bundle", id="radiance-download-model")
@@ -129,11 +129,10 @@ class RadianceModelPanel(BackendModelPanel):
         space = disk_space_for_path(directory)
         note = download_space_note(sum(item["size_bytes"] for item in missing), space.free if space else None)
         command = get_download_cmd(bundle, directory)
-        companion = "bundled vision and drafting tensors"
         self.app.push_screen(
             ConfirmModal(
                 f"Download / repair {bundle.name} into {directory}?\n"
-                f"Includes {companion}. Existing files are reused.\n\n"
+                f"Existing files are reused.\n\n"
                 f"{note}\n\n{shlex.join(command)}", yes_text="Download",
                 copy_text=shlex.join(command),
             ), self._download_confirmed,
@@ -162,4 +161,4 @@ class RadianceModelPanel(BackendModelPanel):
         elif incomplete_files(bundle, directory):
             self.notify("Download finished but required files are missing or incomplete.", severity="error")
         else:
-            self.notify("Radiance bundle download complete.")
+            self.notify("Radiance model download complete.")

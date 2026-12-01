@@ -1,20 +1,25 @@
 # Radiance on R9700
 
-Select **AMD Radeon AI PRO R9700 → Radiance** in Toolboxes and install or update the ROCm 10.1 image. Radiance 2.1 uses native YAML configuration; Cockpit generates and checks it before starting the server.
+Select **AMD Radeon AI PRO R9700 → Radiance** in Toolboxes and install or update the ROCm 10.1 image. **Radiance 2.4.1** (`docker.io/stilldeadcode/radiance:2.4.1`, the official server-only image) is also listed; the Qwen3 embedder and reranker and the multi-model fleet need it. Radiance uses native YAML configuration, which Cockpit generates.
 
 ## Model
 
-Three models are available:
+Five models are available:
 
 - **Qwen3.8-Flash-Next IQR-V4** on four R9700 GPUs, with exact inter-GPU transport, i8 KV cache and native MTP speculative decoding.
 - **Qwen3.8-27B IQ8R** on two R9700 GPUs, with i8 KV cache and DFlash2 speculative decoding. See [Qwen3.8-27B IQ8R on two R9700s](#qwen38-27b-iq8r-on-two-r9700s).
 - **MiniCPM5-2B IQ8R** on two R9700 GPUs, with i8 KV cache and DSpark speculative decoding. See [MiniCPM5-2B IQ8R on two R9700s](#minicpm5-2b-iq8r-on-two-r9700s).
+- **Qwen3-Embedding-4B** and **Qwen3-Reranker-4B** on one R9700 GPU each. See [Qwen3 embedder and reranker](#qwen3-embedder-and-reranker).
+
+Server Mode can also run several of these models in one Radiance process. See [Fleet: Qwen3.8-27B, MiniCPM5-2B, embedder and reranker](#fleet-qwen38-27b-minicpm5-2b-embedder-and-reranker).
 
 | Artifact | Download | Pinned revision |
 | --- | ---: | --- |
 | [qwen3.8-next-flash-iqr-v4.rad](https://huggingface.co/StillDeadcode/qwen3.8-next-flash-iqr-v4) | 121,678,372,864 bytes | `679c943216e5a33da5f458b5da378586219e874b` |
 | [qwen3.8-27b-iq8r-dflash.rad](https://huggingface.co/StillDeadcode/qwen3.8-27b-iq8r-dflash) | 30,876,340,224 bytes | `c127a34140e4cbc5c7c1a1925810f323b3f10920` |
 | [minicpm5-2b-iq8r.rad](https://huggingface.co/StillDeadcode/minicpm5-2b-iq8r) | 3,267,162,112 bytes | `5fdbcc99560829da68659bf4fa6cbf1f356ccfc1` |
+| [Qwen3-Embedding-4B](https://huggingface.co/Qwen/Qwen3-Embedding-4B) checkpoint, 14 files | 8,059,521,975 bytes | `5cf2132abc99cad020ac570b19d031efec650f2b` |
+| [Qwen3-Reranker-4B](https://huggingface.co/Qwen/Qwen3-Reranker-4B) checkpoint, 17 files | 8,059,548,421 bytes | `22e683669bc0f0bd69640a1354a6d0aebcfeede5` |
 
 The `.rad` file includes the tokenizer, draft tensors and vision tower. Model Manager downloads into `~/models/radiance`; **Download / Repair** uses the saved Hugging Face authentication and **Scan Local** checks the complete file size. Acquisition integrity comes from the Hugging Face client. A complete file can also sit directly in the selected models directory.
 
@@ -66,7 +71,7 @@ To keep host memory low, the profile places token embeddings and the vision towe
 
 **API key** set to **From RADIANCE_API_KEY** passes the variable into the container and adds `api-key-env: RADIANCE_API_KEY` to the configuration. Export the variable before starting Cockpit. The key value does not appear in the command.
 
-Cockpit writes this Radiance configuration inside the container, checks it with `radiance --config … --check`, then starts the server:
+Cockpit writes this configuration to `~/.config/ai-toolbox-cockpit/radiance/radiance.yaml`, mounts it read-only at `/etc/radiance/radiance.yaml` and starts `radiance --config /etc/radiance/radiance.yaml`. The confirmation shows the configuration and the command:
 
 ```yaml
 server:
@@ -142,3 +147,110 @@ models:
 To launch it without Cockpit, use the Qwen3.8-27B manual command with `MODEL` set to `$HOME/models/radiance/minicpm5-2b-iq8r-5fdbcc99/minicpm5-2b-iq8r.rad` and the mount target `/models/minicpm5-2b-iq8r.rad`.
 
 The API model ID is `minicpm5-2b`.
+
+## Qwen3 embedder and reranker
+
+[Qwen3-Embedding-4B](https://huggingface.co/Qwen/Qwen3-Embedding-4B/blob/5cf2132abc99cad020ac570b19d031efec650f2b/README.md) and [Qwen3-Reranker-4B](https://huggingface.co/Qwen/Qwen3-Reranker-4B/blob/22e683669bc0f0bd69640a1354a6d0aebcfeede5/README.md) are served from their Hugging Face checkpoints; Radiance has no `.rad` conversion for them. **Download / Repair** fetches every file of the pinned revision into its own folder, and **Scan Local** checks each file's size. Radiance supports these models from 2.4.0, so select the **Radiance 2.4.1** toolbox.
+
+| Model | API | Profile | Input tokens | Concurrent requests |
+| --- | --- | --- | ---: | ---: |
+| Qwen3-Embedding-4B | `/v1/embeddings` | 1 R9700 GPU · 32K input | 32,768 | 8 by default; up to 16 |
+| Qwen3-Reranker-4B | `/v1/rerank` | 1 R9700 GPU · 32K input | 32,768 | 8 by default; up to 16 |
+
+The model owner publishes a 32K context for both. The profiles set `max-num-batched-tokens: 8192`; raise it for single inputs longer than 8,192 tokens. Speculative decoding, thinking effort and image input do not apply. API model IDs are `qwen3-embedding-4b` and `qwen3-reranker-4b`. Neither profile has been tested by Cockpit.
+
+## Fleet: Qwen3.8-27B, MiniCPM5-2B, embedder and reranker
+
+In Server Mode, set **Served models** to **Qwen3.8-27B + MiniCPM5-2B + Qwen3 embedder and reranker**. Download all four models in Models first. The fleet uses the **Radiance 2.4.1** toolbox; Radiance routes each request by its `model` field on one API port.
+
+| Model | GPUs | Loading | Context tokens | Concurrent requests |
+| --- | --- | --- | ---: | ---: |
+| `qwen3.8-27b` | 0 + 1 | Always loaded (`pin: true`) | 256,000 | 1 |
+| `minicpm5-2b` | 0 + 1 | On request; unloads after 15 minutes idle | 32,768 | 2 |
+| `qwen3-embedding-4b` | 0 | On request; unloads after 15 minutes idle | 32,768 | 8 |
+| `qwen3-reranker-4b` | 1 | On request; unloads after 15 minutes idle | 32,768 | 8 |
+
+The **Qwen3.8-27B context**, **MiniCPM5-2B context**, **Embedder context** and **Reranker context** fields start at these values. Cockpit saves your entries and passes larger values to Radiance unchanged.
+
+Pinned models load before Radiance accepts requests and are never evicted. MiniCPM5-2B, the embedder and the reranker share one priority. When a request needs GPU memory held by another of them, Radiance unloads idle models of equal or lower priority. A request for the embedder or reranker can therefore unload MiniCPM5-2B from both GPUs and load the embedder on GPU 0 and the reranker on GPU 1; a MiniCPM5-2B request can unload them in turn. Unloaded models are not kept in host RAM (`park: {ram: never}`), so loading one again reads it from disk.
+
+Estimated GPU memory per card, from the model configurations rather than measurements: Qwen3.8-27B with one 256K sequence uses about 21 GiB, each 4B retrieval model about 8.5 GiB, and MiniCPM5-2B at 32K about 2.5 GiB. A second 27B sequence adds about 4 GiB per card, which would leave no room for a retrieval model beside it; the fleet therefore sets one sequence.
+
+Generated configuration:
+
+```yaml
+server:
+  host: 0.0.0.0
+  port: 18890
+  api-key-env: RADIANCE_API_KEY
+memory:
+  gpu-headroom-mib: 160
+scheduler:
+  load-timeout: 600s
+models:
+  qwen3.8-27b:
+    model: /models/qwen3.8-27b-iq8r-dflash.rad
+    tp: 2
+    pin: true
+    priority: 100
+    max-num-seqs: 1
+    max-model-len: 256000
+    kv-cache-dtype: i8
+    embedding-placement: vram
+    vision-tower-placement: vram
+    max-num-batched-tokens: 2048
+  minicpm5-2b:
+    model: /models/minicpm5-2b-iq8r.rad
+    tp: 2
+    priority: 10
+    ttl: 15m
+    park:
+      ram: never
+    max-num-seqs: 2
+    max-model-len: 32768
+    kv-cache-dtype: i8
+    embedding-placement: vram
+    max-num-batched-tokens: 2048
+  qwen3-embedding-4b:
+    model: /models/qwen3-embedding-4b-5cf2132a
+    tp: 1
+    cards: [0]
+    priority: 10
+    ttl: 15m
+    park:
+      ram: never
+    max-num-seqs: 8
+    max-model-len: 32768
+    max-num-batched-tokens: 8192
+  qwen3-reranker-4b:
+    model: /models/qwen3-reranker-4b-22e68366
+    tp: 1
+    cards: [1]
+    priority: 10
+    ttl: 15m
+    park:
+      ram: never
+    max-num-seqs: 8
+    max-model-len: 32768
+    max-num-batched-tokens: 8192
+```
+
+Without **API key**, the `api-key-env` line is omitted. To launch it without Cockpit, save the configuration as `radiance.yaml` and run:
+
+```bash
+M="$HOME/models/radiance"
+podman run --rm -it --init --name radiance-server \
+  --device /dev/kfd --device /dev/dri --group-add keep-groups \
+  --security-opt seccomp=unconfined --security-opt label=disable --userns=keep-id \
+  -p 127.0.0.1:18890:18890 \
+  -v "$M/qwen38-27b-iq8r-dflash-c127a341/qwen3.8-27b-iq8r-dflash.rad:/models/qwen3.8-27b-iq8r-dflash.rad:ro" \
+  -v "$M/minicpm5-2b-iq8r-5fdbcc99/minicpm5-2b-iq8r.rad:/models/minicpm5-2b-iq8r.rad:ro" \
+  -v "$M/qwen3-embedding-4b-5cf2132a:/models/qwen3-embedding-4b-5cf2132a:ro" \
+  -v "$M/qwen3-reranker-4b-22e68366:/models/qwen3-reranker-4b-22e68366:ro" \
+  -v "$PWD/radiance.yaml:/etc/radiance/radiance.yaml:ro" \
+  -e RADIANCE_API_KEY \
+  --entrypoint radiance docker.io/stilldeadcode/radiance:2.4.1 \
+  --config /etc/radiance/radiance.yaml
+```
+
+`GET /admin/fleet` shows which models are loaded. The fleet keys follow Radiance's [multi-model documentation](https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/MULTIMODEL.md) and configuration parser. This combination has not been tested by Cockpit.

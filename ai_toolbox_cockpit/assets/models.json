@@ -4410,7 +4410,8 @@
           "max_sessions": 8,
           "default_profile": "tp2-low-ram",
           "toolbox_ids": [
-            "r9700-radiance-rocm-10-1"
+            "r9700-radiance-rocm-10-1",
+            "r9700-radiance-2-4-1"
           ],
           "config_format": "native-yaml",
           "kv_cache_dtype": "i8",
@@ -4449,7 +4450,8 @@
           "max_sessions": 8,
           "default_profile": "tp2-low-ram",
           "toolbox_ids": [
-            "r9700-radiance-rocm-10-1"
+            "r9700-radiance-rocm-10-1",
+            "r9700-radiance-2-4-1"
           ],
           "config_format": "native-yaml",
           "kv_cache_dtype": "i8",
@@ -4468,8 +4470,269 @@
               "description": "Embeddings in GPU memory to minimise host RAM. int8 KV cache."
             }
           ]
+        },
+        {
+          "id": "radiance-qwen3-embedding-4b-5cf2132a",
+          "name": "Qwen3-Embedding-4B",
+          "repo": "Qwen/Qwen3-Embedding-4B",
+          "revision": "5cf2132abc99cad020ac570b19d031efec650f2b",
+          "directory": "qwen3-embedding-4b-5cf2132a",
+          "files": [
+            {
+              "path": ".gitattributes",
+              "size_bytes": 1570
+            },
+            {
+              "path": "1_Pooling/config.json",
+              "size_bytes": 313
+            },
+            {
+              "path": "README.md",
+              "size_bytes": 17276
+            },
+            {
+              "path": "config.json",
+              "size_bytes": 727
+            },
+            {
+              "path": "config_sentence_transformers.json",
+              "size_bytes": 215
+            },
+            {
+              "path": "generation_config.json",
+              "size_bytes": 117
+            },
+            {
+              "path": "merges.txt",
+              "size_bytes": 1671853
+            },
+            {
+              "path": "model-00001-of-00002.safetensors",
+              "size_bytes": 4965826464
+            },
+            {
+              "path": "model-00002-of-00002.safetensors",
+              "size_bytes": 3077765624
+            },
+            {
+              "path": "model.safetensors.index.json",
+              "size_bytes": 30431
+            },
+            {
+              "path": "modules.json",
+              "size_bytes": 349
+            },
+            {
+              "path": "tokenizer.json",
+              "size_bytes": 11422947
+            },
+            {
+              "path": "tokenizer_config.json",
+              "size_bytes": 7256
+            },
+            {
+              "path": "vocab.json",
+              "size_bytes": 2776833
+            }
+          ],
+          "size_bytes": 8059521975,
+          "family": "qwen3_retrieval",
+          "task": "embedding",
+          "speculation": "none",
+          "draft_tokens": "auto",
+          "context_size": 32768,
+          "tensor_parallel": 1,
+          "vision": false,
+          "recommended": false,
+          "max_sessions": 16,
+          "default_profile": "tp1",
+          "toolbox_ids": [
+            "r9700-radiance-2-4-1"
+          ],
+          "config_format": "native-yaml",
+          "served_model_name": "qwen3-embedding-4b",
+          "serving_profiles": [
+            {
+              "id": "tp1",
+              "name": "1 R9700 GPU \u00b7 32K input",
+              "tensor_parallel": 1,
+              "max_sessions": 16,
+              "default_sessions": 8,
+              "context_size": 32768,
+              "max_batched_tokens": 8192,
+              "gpu_headroom_mib": 160,
+              "load_timeout_s": 600,
+              "description": "Requests go to /v1/embeddings."
+            }
+          ]
+        },
+        {
+          "id": "radiance-qwen3-reranker-4b-22e68366",
+          "name": "Qwen3-Reranker-4B",
+          "repo": "Qwen/Qwen3-Reranker-4B",
+          "revision": "22e683669bc0f0bd69640a1354a6d0aebcfeede5",
+          "directory": "qwen3-reranker-4b-22e68366",
+          "files": [
+            {
+              "path": ".gitattributes",
+              "size_bytes": 1570
+            },
+            {
+              "path": "1_LogitScore/config.json",
+              "size_bytes": 57
+            },
+            {
+              "path": "README.md",
+              "size_bytes": 14707
+            },
+            {
+              "path": "chat_template.jinja",
+              "size_bytes": 741
+            },
+            {
+              "path": "config.json",
+              "size_bytes": 727
+            },
+            {
+              "path": "config_sentence_transformers.json",
+              "size_bytes": 325
+            },
+            {
+              "path": "generation_config.json",
+              "size_bytes": 214
+            },
+            {
+              "path": "merges.txt",
+              "size_bytes": 1671853
+            },
+            {
+              "path": "model-00001-of-00002.safetensors",
+              "size_bytes": 4058781760
+            },
+            {
+              "path": "model-00002-of-00002.safetensors",
+              "size_bytes": 3984833200
+            },
+            {
+              "path": "model.safetensors.index.json",
+              "size_bytes": 32819
+            },
+            {
+              "path": "modules.json",
+              "size_bytes": 280
+            },
+            {
+              "path": "sentence_bert_config.json",
+              "size_bytes": 362
+            },
+            {
+              "path": "special_tokens_map.json",
+              "size_bytes": 613
+            },
+            {
+              "path": "tokenizer.json",
+              "size_bytes": 11422654
+            },
+            {
+              "path": "tokenizer_config.json",
+              "size_bytes": 9706
+            },
+            {
+              "path": "vocab.json",
+              "size_bytes": 2776833
+            }
+          ],
+          "size_bytes": 8059548421,
+          "family": "qwen3_retrieval",
+          "task": "rerank",
+          "speculation": "none",
+          "draft_tokens": "auto",
+          "context_size": 32768,
+          "tensor_parallel": 1,
+          "vision": false,
+          "recommended": false,
+          "max_sessions": 16,
+          "default_profile": "tp1",
+          "toolbox_ids": [
+            "r9700-radiance-2-4-1"
+          ],
+          "config_format": "native-yaml",
+          "served_model_name": "qwen3-reranker-4b",
+          "serving_profiles": [
+            {
+              "id": "tp1",
+              "name": "1 R9700 GPU \u00b7 32K input",
+              "tensor_parallel": 1,
+              "max_sessions": 16,
+              "default_sessions": 8,
+              "context_size": 32768,
+              "max_batched_tokens": 8192,
+              "gpu_headroom_mib": 160,
+              "load_timeout_s": 600,
+              "description": "Requests go to /v1/rerank."
+            }
+          ]
         }
-      ]
+      ],
+      "config": {
+        "fleets": [
+          {
+            "id": "r9700-qwen27-minicpm-retrieval",
+            "name": "Qwen3.8-27B + MiniCPM5-2B + Qwen3 embedder and reranker",
+            "description": "Qwen3.8-27B stays loaded on both GPUs. MiniCPM5-2B, the embedder and the reranker load on request with equal priority, unload after 15 minutes idle, and unload each other when GPU memory is needed.",
+            "toolbox_ids": [
+              "r9700-radiance-2-4-1"
+            ],
+            "gpu_headroom_mib": 160,
+            "load_timeout_s": 600,
+            "members": [
+              {
+                "model_id": "radiance-qwen38-27b-iq8r-dflash-c127a341",
+                "profile": "tp2-low-ram",
+                "tensor_parallel": 2,
+                "pin": true,
+                "priority": 100,
+                "sessions": 1,
+                "context_size": 256000,
+                "label": "Qwen3.8-27B context"
+              },
+              {
+                "model_id": "radiance-minicpm5-2b-iq8r-5fdbcc99",
+                "profile": "tp2-low-ram",
+                "tensor_parallel": 2,
+                "priority": 10,
+                "idle_unload": "15m",
+                "context_size": 32768,
+                "label": "MiniCPM5-2B context"
+              },
+              {
+                "model_id": "radiance-qwen3-embedding-4b-5cf2132a",
+                "profile": "tp1",
+                "tensor_parallel": 1,
+                "cards": [
+                  0
+                ],
+                "priority": 10,
+                "idle_unload": "15m",
+                "label": "Embedder context",
+                "context_size": 32768
+              },
+              {
+                "model_id": "radiance-qwen3-reranker-4b-22e68366",
+                "profile": "tp1",
+                "tensor_parallel": 1,
+                "cards": [
+                  1
+                ],
+                "priority": 10,
+                "idle_unload": "15m",
+                "label": "Reranker context",
+                "context_size": 32768
+              }
+            ]
+          }
+        ]
+      }
     },
     "strata": {
       "kind": "strata_native_pack",
