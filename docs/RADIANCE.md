@@ -165,16 +165,18 @@ In Server Mode, set **Served models** to **Qwen3.8-27B + MiniCPM5-2B + Qwen3 emb
 
 | Model | GPUs | Loading | Context tokens | Concurrent requests |
 | --- | --- | --- | ---: | ---: |
-| `qwen3.8-27b` | 0 + 1 | Always loaded (`pin: true`) | 256,000 | 1 |
+| `qwen3.8-27b` | 0 + 1 | Always loaded (`pin: true`) | 256,000 | 2 |
 | `minicpm5-2b` | 0 + 1 | On request; unloads after 15 minutes idle | 32,768 | 2 |
 | `qwen3-embedding-4b` | 0 | On request; unloads after 15 minutes idle | 32,768 | 8 |
 | `qwen3-reranker-4b` | 1 | On request; unloads after 15 minutes idle | 32,768 | 8 |
 
-The **Qwen3.8-27B context**, **MiniCPM5-2B context**, **Embedder context** and **Reranker context** fields start at these values. Cockpit saves your entries and passes larger values to Radiance unchanged.
+The **Qwen3.8-27B context**, **MiniCPM5-2B context**, **Embedder context** and **Reranker context** fields start at these values. Cockpit saves your entries and passes larger values to Radiance unchanged. **27B concurrent requests** sets the Qwen3.8-27B request limit (1–8).
 
-Pinned models load before Radiance accepts requests and are never evicted. MiniCPM5-2B, the embedder and the reranker share one priority. When a request needs GPU memory held by another of them, Radiance unloads idle models of equal or lower priority. A request for the embedder or reranker can therefore unload MiniCPM5-2B from both GPUs and load the embedder on GPU 0 and the reranker on GPU 1; a MiniCPM5-2B request can unload them in turn. Unloaded models are not kept in host RAM (`park: {ram: never}`), so loading one again reads it from disk.
+Pinned models load before Radiance accepts requests and are never evicted, whatever their priority. All four models share one priority. When a load needs GPU memory, Radiance first takes back flexible cache from models of equal or lower priority, then unloads idle models of equal or lower priority. A request for the embedder or reranker can therefore unload MiniCPM5-2B from both GPUs and load the embedder on GPU 0 and the reranker on GPU 1; a MiniCPM5-2B request can unload them in turn. Unloaded models are not kept in host RAM (`park: {ram: never}`), so loading one again reads it from disk.
 
-Estimated GPU memory per card, from the model configurations rather than measurements: Qwen3.8-27B with one 256K sequence uses about 21 GiB, each 4B retrieval model about 8.5 GiB, and MiniCPM5-2B at 32K about 2.5 GiB. A second 27B sequence adds about 4 GiB per card, which would leave no room for a retrieval model beside it; the fleet therefore sets one sequence.
+Qwen3.8-27B is guaranteed the cache for one 256K sequence. The second request's cache is flexible: Radiance grows it into free GPU memory and gives back its unused part, and its cached prompt prefixes, when another model loads. Running Qwen3.8-27B requests are not interrupted, so with two long 27B requests in progress a retrieval model may wait for room, up to the 600-second load timeout. Set **27B concurrent requests** to 1 to keep that memory free.
+
+Estimated GPU memory per card, from the model configurations rather than measurements: Qwen3.8-27B with one 256K sequence uses about 21 GiB and each further full 256K sequence about 4 GiB; each 4B retrieval model about 8.5 GiB; MiniCPM5-2B at 32K about 2.5 GiB. Two full-length 27B requests and a retrieval model on the same card would not fit together. Shorter requests use correspondingly less cache.
 
 Generated configuration:
 
@@ -192,8 +194,8 @@ models:
     model: /models/qwen3.8-27b-iq8r-dflash.rad
     tp: 2
     pin: true
-    priority: 100
-    max-num-seqs: 1
+    priority: 10
+    max-num-seqs: 2
     max-model-len: 256000
     kv-cache-dtype: i8
     embedding-placement: vram
@@ -254,3 +256,13 @@ podman run --rm -it --init --name radiance-server \
 ```
 
 `GET /admin/fleet` shows which models are loaded. The fleet keys follow Radiance's [multi-model documentation](https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/MULTIMODEL.md) and configuration parser. This combination has not been tested by Cockpit.
+
+To see how two Qwen3.8-27B requests share the GPUs with the other models, watch the card ledger and GPU memory while sending requests:
+
+```bash
+watch -n 2 'curl -s http://127.0.0.1:18890/admin/fleet -H "Authorization: Bearer $RADIANCE_API_KEY" | jq .'
+```
+
+```bash
+watch -n 2 rocm-smi --showmeminfo vram
+```

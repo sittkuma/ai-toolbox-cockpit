@@ -82,6 +82,11 @@ class RadianceServerPanel(BackendServerPanel):
                                 yield Label(member.label or 'Context tokens', classes='inline-label',
                                             id=f'radiance-fleet-context-{suffix}-label')
                                 yield Input(str(member.context_size or ''), id=f'radiance-fleet-context-{suffix}')
+                            if member.sessions_label:
+                                with Horizontal(classes='inline-row fleet-context-row', id=f'radiance-fleet-sessions-row-{suffix}'):
+                                    yield Label(member.sessions_label, classes='inline-label',
+                                                id=f'radiance-fleet-sessions-{suffix}-label')
+                                    yield Input(str(member.sessions or 1), id=f'radiance-fleet-sessions-{suffix}')
                 if key == 'speculation':
                     with Horizontal(classes='inline-row', id='radiance-draft-row'):
                         yield Label('Draft tokens', classes='inline-label', id='radiance-draft-tokens-label')
@@ -133,12 +138,14 @@ class RadianceServerPanel(BackendServerPanel):
         layout = self.query_one('#radiance-layout', SearchableSelect)
         layout.set_options([('Single model', 'single'), *((fleet.name, fleet.id) for fleet in fleets)])
         layout.value = saved.get('layout') if saved.get('layout') in {fleet.id for fleet in fleets} else 'single'
-        saved_contexts = saved.get('fleet_context', {})
-        for fleet_id, rows in self._fleet_inputs.items():
-            values = saved_contexts.get(fleet_id, {}) if isinstance(saved_contexts, dict) else {}
-            for member, suffix in rows:
-                if isinstance(values, dict) and member.model_id in values:
-                    self.query_one(f'#radiance-fleet-context-{suffix}', Input).value = str(values[member.model_id])
+        for key, prefix in (('fleet_context', 'context'), ('fleet_sessions', 'sessions')):
+            saved_values = saved.get(key, {})
+            for fleet_id, rows in self._fleet_inputs.items():
+                values = saved_values.get(fleet_id, {}) if isinstance(saved_values, dict) else {}
+                for member, suffix in rows:
+                    fields = self.query(f'#radiance-fleet-{prefix}-{suffix}')
+                    if fields and isinstance(values, dict) and member.model_id in values:
+                        fields.first(Input).value = str(values[member.model_id])
         self.set_platform(self.app.active_platform_id)
         self.refresh_model_inventory()
         self._sync_layout()
@@ -155,7 +162,8 @@ class RadianceServerPanel(BackendServerPanel):
         summary.display = fleet is not None
         for fleet_id, rows in self._fleet_inputs.items():
             for _, suffix in rows:
-                self.query_one(f'#radiance-fleet-context-row-{suffix}').display = fleet is not None and fleet.id == fleet_id
+                for row in self.query(f'#radiance-fleet-context-row-{suffix}, #radiance-fleet-sessions-row-{suffix}'):
+                    row.display = fleet is not None and fleet.id == fleet_id
         model_id = self.query_one('#radiance-model', SearchableSelect).value
         if fleet is not None:
             root = get_models_dir()
@@ -380,12 +388,18 @@ class RadianceServerPanel(BackendServerPanel):
                       for key in ('engine', 'image', 'layout', 'apikey')}
         if image.id not in fleet.toolbox_ids:
             raise ValueError('Select a matching Radiance toolbox for this fleet.')
-        contexts = {}
+        contexts, requests = {}, {}
         for member, suffix in self._fleet_inputs.get(fleet.id, []):
             try:
                 contexts[member.model_id] = int(self.query_one(f'#radiance-fleet-context-{suffix}', Input).value.strip())
             except ValueError:
                 raise ValueError('Context must be a positive integer.') from None
+            fields = self.query(f'#radiance-fleet-sessions-{suffix}')
+            if fields:
+                try:
+                    requests[member.model_id] = int(fields.first(Input).value.strip())
+                except ValueError:
+                    raise ValueError('Concurrent requests must be a positive integer.') from None
         root = Path(values['directory']).expanduser().resolve()
         models, paths = {}, {}
         for member, model in fleet.models():
@@ -397,11 +411,13 @@ class RadianceServerPanel(BackendServerPanel):
             engine=selections['engine'], image=image.image, engine_args=engine_args, platform_id=self.platform_id,
             fleet=fleet, models=models, model_paths=paths, config_file=radiance_config_file(),
             host=values['host'], port=int(values['port']), api_key_env=self._api_key_env(selections['apikey']),
-            context_sizes=contexts)
-        saved_contexts = get_backend_settings('radiance').get('fleet_context', {})
-        saved_contexts = dict(saved_contexts) if isinstance(saved_contexts, dict) else {}
-        saved_contexts[fleet.id] = contexts
-        self._pending_settings = {**values, **selections, 'models_dir': str(root), 'fleet_context': saved_contexts}
+            context_sizes=contexts, sessions=requests)
+        saved = get_backend_settings('radiance')
+        stored = {}
+        for key, entered in (('fleet_context', contexts), ('fleet_sessions', requests)):
+            previous = saved.get(key, {})
+            stored[key] = {**(previous if isinstance(previous, dict) else {}), fleet.id: entered}
+        self._pending_settings = {**values, **selections, 'models_dir': str(root), **stored}
         return launch
 
     def _single_launch(self, image, engine_args):

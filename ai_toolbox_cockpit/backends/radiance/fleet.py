@@ -34,6 +34,7 @@ class RadianceFleetMember:
     max_batched_tokens: int | None = None
     profile: str = 'default'
     label: str = ''
+    sessions_label: str = ''
 
     @classmethod
     def from_entry(cls, entry: dict) -> 'RadianceFleetMember':
@@ -66,8 +67,9 @@ class RadianceFleetMember:
             _positive(getattr(member, field), field.replace('_', ' '))
         if not isinstance(member.profile, str):
             raise ValueError('Invalid Radiance fleet profile.')
-        if not isinstance(member.label, str) or len(member.label) > 23:
-            raise ValueError('Radiance fleet labels fit the 23-character label column.')
+        for label in (member.label, member.sessions_label):
+            if not isinstance(label, str) or len(label) > 23:
+                raise ValueError('Radiance fleet labels fit the 23-character label column.')
         return member
 
 

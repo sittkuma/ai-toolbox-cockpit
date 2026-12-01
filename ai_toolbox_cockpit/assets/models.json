@@ -4679,7 +4679,7 @@
           {
             "id": "r9700-qwen27-minicpm-retrieval",
             "name": "Qwen3.8-27B + MiniCPM5-2B + Qwen3 embedder and reranker",
-            "description": "Qwen3.8-27B stays loaded on both GPUs. MiniCPM5-2B, the embedder and the reranker load on request with equal priority, unload after 15 minutes idle, and unload each other when GPU memory is needed.",
+            "description": "Qwen3.8-27B stays loaded on both GPUs. MiniCPM5-2B, the embedder and the reranker load on request and unload after 15 minutes idle. All four share one priority, so a load can take back unused Qwen3.8-27B cache.",
             "toolbox_ids": [
               "r9700-radiance-2-4-1"
             ],
@@ -4691,10 +4691,11 @@
                 "profile": "tp2-low-ram",
                 "tensor_parallel": 2,
                 "pin": true,
-                "priority": 100,
-                "sessions": 1,
+                "priority": 10,
+                "sessions": 2,
                 "context_size": 256000,
-                "label": "Qwen3.8-27B context"
+                "label": "Qwen3.8-27B context",
+                "sessions_label": "27B concurrent requests"
               },
               {
                 "model_id": "radiance-minicpm5-2b-iq8r-5fdbcc99",

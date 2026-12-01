@@ -287,12 +287,17 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
                 assert context.value == '256000'
                 assert app.query_one('#radiance-fleet-context-0-1', Input).value == '32768'
                 context.value = '1000001'
+                requests = app.query_one('#radiance-fleet-sessions-0-0', Input)
+                assert requests.value == '2' and app.query_one('#radiance-fleet-sessions-row-0-0').display
+                assert not app.query('#radiance-fleet-sessions-0-1')
+                requests.value = '1'
                 panel = app.query_one('#panel', RadianceServerPanel)
                 app.push_screen = lambda screen, callback=None: pushed.append((screen, callback))
                 panel.start()
                 kwargs = build.call_args.kwargs
                 assert kwargs['context_sizes']['radiance-qwen38-27b-iq8r-dflash-c127a341'] == 1000001
                 assert kwargs['context_sizes']['radiance-qwen3-reranker-4b-22e68366'] == 32768
+                assert kwargs['sessions'] == {'radiance-qwen38-27b-iq8r-dflash-c127a341': 1}
                 assert kwargs['fleet'].id == fleet.id
                 assert kwargs['image'] == 'docker.io/stilldeadcode/radiance:2.4.1'
                 assert kwargs['config_file'] == radiance_config_file()
@@ -307,11 +312,13 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
                 assert app.query_one('#radiance-model-row').display
                 assert not app.query_one('#radiance-fleet-summary').display
                 assert not app.query_one('#radiance-fleet-context-row-0-0').display
+                assert not app.query_one('#radiance-fleet-sessions-row-0-0').display
             reopened = TestApp()
             async with reopened.run_test(size=(160, 60)) as pilot:
                 await pilot.pause()
                 assert reopened.query_one('#radiance-layout', SearchableSelect).value == fleet.id
                 assert reopened.query_one('#radiance-fleet-context-0-0', Input).value == '1000001'
+                assert reopened.query_one('#radiance-fleet-sessions-0-0', Input).value == '1'
                 assert reopened.query_one('#radiance-fleet-context-row-0-0').display
                 reopened.query_one('#panel', RadianceServerPanel).refresh_model_inventory()
                 await pilot.pause()

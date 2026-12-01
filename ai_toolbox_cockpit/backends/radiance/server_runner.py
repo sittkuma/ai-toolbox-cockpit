@@ -111,9 +111,11 @@ def build_radiance_config(*, model: RadianceModel, profile: RadianceServingProfi
 
 def build_fleet_config(*, fleet: RadianceFleet, models: dict[str, RadianceModel],
                        port: int, api_key_env: str | None,
-                       context_sizes: dict[str, int] | None = None) -> str:
+                       context_sizes: dict[str, int] | None = None,
+                       sessions: dict[str, int] | None = None) -> str:
     """Return the native Radiance YAML for a fleet of models in one process."""
     context_sizes = context_sizes or {}
+    sessions = sessions or {}
     for value in context_sizes.values():
         if type(value) is not int or value < 1:
             raise ValueError('Context must be a positive integer.')
@@ -123,10 +125,13 @@ def build_fleet_config(*, fleet: RadianceFleet, models: dict[str, RadianceModel]
         profile = model.serving_profile(member.profile)
         if member.tensor_parallel != profile.tensor_parallel:
             raise ValueError(f'{model.name} uses {profile.tensor_parallel} GPU(s) in this fleet profile.')
+        requests = sessions.get(member.model_id, member.sessions or profile.default_sessions)
+        if type(requests) is not int or not 1 <= requests <= profile.max_sessions:
+            raise ValueError(f'{model.name} concurrent requests must be between 1 and {profile.max_sessions}.')
         keys = _model_keys(
             model, profile, tensor_parallel=member.tensor_parallel,
             context_size=context_sizes.get(member.model_id) or member.context_size or profile.context_size or model.context_size,
-            sessions=member.sessions or profile.default_sessions,
+            sessions=requests,
             max_batched_tokens=member.max_batched_tokens or profile.max_batched_tokens or 2048)
         served = {'model': keys.pop('model'), 'tp': keys.pop('tp')}
         if member.cards:
@@ -198,7 +203,8 @@ def build_fleet_launch(*, engine: str, image: str, engine_args: list[str], platf
                        model_paths: dict[str, Path], config_file: Path,
                        host: str = '127.0.0.1', port: int = 18890,
                        api_key_env: str | None = None,
-                       context_sizes: dict[str, int] | None = None) -> RadianceLaunch:
+                       context_sizes: dict[str, int] | None = None,
+                       sessions: dict[str, int] | None = None) -> RadianceLaunch:
     bind = _validate_container(engine, image, host, port, platform_id)
     if api_key_env is not None and api_key_env != API_KEY_ENV:
         raise ValueError(f'API keys are read from {API_KEY_ENV}.')
@@ -209,7 +215,7 @@ def build_fleet_launch(*, engine: str, image: str, engine_args: list[str], platf
             raise ValueError(f'Download or repair {model.name} in Models.')
         mounts.append((_complete_model_path(model, model_paths[member.model_id]), container_model_path(model)))
     config = build_fleet_config(fleet=fleet, models=models, port=port, api_key_env=api_key_env,
-                                context_sizes=context_sizes)
+                                context_sizes=context_sizes, sessions=sessions)
     command = _native_command(engine=engine, image=image, engine_args=engine_args, bind=bind, port=port,
                               mounts=mounts, config_file=config_file, api_key_env=api_key_env)
     return RadianceLaunch(command, config)

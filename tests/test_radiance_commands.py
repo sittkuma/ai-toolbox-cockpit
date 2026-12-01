@@ -558,8 +558,8 @@ models:
     model: /models/qwen3.8-27b-iq8r-dflash.rad
     tp: 2
     pin: true
-    priority: 100
-    max-num-seqs: 1
+    priority: 10
+    max-num-seqs: 2
     max-model-len: 256000
     kv-cache-dtype: i8
     embedding-placement: vram
@@ -602,15 +602,17 @@ models:
 """
 
 
-def test_fleet_keeps_27b_pinned_and_shares_one_priority_among_on_demand_models():
+def test_fleet_keeps_27b_pinned_and_gives_every_model_one_priority():
     from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
     fleet, = load_fleets()
     assert fleet.toolbox_ids == ('r9700-radiance-2-4-1',)
     members = {member.model_id: member for member in fleet.members}
-    assert members[IQ8R_ID].pin and members[IQ8R_ID].sessions == 1 and members[IQ8R_ID].context_size == 256000
+    assert members[IQ8R_ID].pin and members[IQ8R_ID].sessions == 2 and members[IQ8R_ID].context_size == 256000
+    assert members[IQ8R_ID].sessions_label == '27B concurrent requests'
     on_demand = [members[key] for key in (MINICPM_ID, EMBED_ID, RERANK_ID)]
     assert not any(member.pin for member in on_demand)
-    assert {member.priority for member in on_demand} == {10} and members[IQ8R_ID].priority > 10
+    # Radiance reclaims cache flex only from models of equal or lower priority.
+    assert {member.priority for member in fleet.members} == {10}
     assert (members[MINICPM_ID].tensor_parallel, members[MINICPM_ID].context_size) == (2, 32768)
     assert (members[EMBED_ID].cards, members[RERANK_ID].cards) == ((0,), (1,))
 
@@ -657,6 +659,29 @@ def test_fleet_context_overrides_above_defaults_reach_config_unchanged(context):
         with pytest.raises(ValueError, match='Context'):
             build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
                                api_key_env=None, context_sizes={IQ8R_ID: bad})
+
+
+@pytest.mark.parametrize('requests', [1, 2, 8])
+def test_fleet_concurrent_request_overrides_reach_config(requests):
+    from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
+    from ai_toolbox_cockpit.backends.radiance.model_manager import load_models
+    from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_config
+    fleet, = load_fleets()
+    config = build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
+                                api_key_env=None, sessions={IQ8R_ID: requests})
+    section = config.split('  qwen3.8-27b:\n', 1)[1].split('  minicpm5-2b:\n', 1)[0]
+    assert f'    max-num-seqs: {requests}\n' in section
+
+
+@pytest.mark.parametrize('requests', [0, 9, True, '2'])
+def test_fleet_concurrent_requests_stay_within_the_profile(requests):
+    from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
+    from ai_toolbox_cockpit.backends.radiance.model_manager import load_models
+    from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_config
+    fleet, = load_fleets()
+    with pytest.raises(ValueError, match='concurrent requests'):
+        build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
+                           api_key_env=None, sessions={IQ8R_ID: requests})
 
 
 @pytest.mark.parametrize('change', [
