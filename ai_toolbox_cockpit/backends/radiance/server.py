@@ -79,7 +79,8 @@ class RadianceServerPanel(BackendServerPanel):
                             suffix = f'{fleet_index}-{member_index}'
                             self._fleet_inputs.setdefault(fleet.id, []).append((member, suffix))
                             with Horizontal(classes='inline-row fleet-context-row', id=f'radiance-fleet-context-row-{suffix}'):
-                                yield Label(member.label or 'Context tokens', classes='inline-label')
+                                yield Label(member.label or 'Context tokens', classes='inline-label',
+                                            id=f'radiance-fleet-context-{suffix}-label')
                                 yield Input(str(member.context_size or ''), id=f'radiance-fleet-context-{suffix}')
                 if key == 'speculation':
                     with Horizontal(classes='inline-row', id='radiance-draft-row'):
