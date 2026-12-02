@@ -10,6 +10,8 @@ from .fleet import RadianceFleet
 from .model_manager import RadianceModel, RadianceServingProfile, resolved_path, validate_rope_scaling
 
 CONTAINER_NAME = 'radiance-cockpit-server'
+SERVICE_NAME = 'radiance-cockpit.service'
+SERVICE_CONTAINER = 'radiance-cockpit-service'
 API_KEY_ENV = 'RADIANCE_API_KEY'
 CONFIG_PATH = '/etc/radiance/radiance.yaml'
 
@@ -173,8 +175,9 @@ def _validate_container(engine: str, image: str, host: str, port: int, platform_
 
 
 def _native_command(*, engine: str, image: str, engine_args: list[str], bind: str, port: int,
-                    mounts: list[tuple[Path, str]], config_file: Path, api_key_env: str | None) -> list[str]:
-    command = [engine, 'run', '--rm', '-it', '--init', '--name', CONTAINER_NAME]
+                    mounts: list[tuple[Path, str]], config_file: Path, api_key_env: str | None,
+                    container_name: str = CONTAINER_NAME) -> list[str]:
+    command = [engine, 'run', '--rm', '-it', '--init', '--name', container_name]
     command.extend(upgrade_groups_for_podman(engine, list(engine_args)))
     if engine == 'podman':
         command += ['--security-opt', 'label=disable', '--userns=keep-id']
@@ -204,7 +207,8 @@ def build_fleet_launch(*, engine: str, image: str, engine_args: list[str], platf
                        host: str = '127.0.0.1', port: int = 18890,
                        api_key_env: str | None = None,
                        context_sizes: dict[str, int] | None = None,
-                       sessions: dict[str, int] | None = None) -> RadianceLaunch:
+                       sessions: dict[str, int] | None = None,
+                       container_name: str = CONTAINER_NAME) -> RadianceLaunch:
     bind = _validate_container(engine, image, host, port, platform_id)
     if api_key_env is not None and api_key_env != API_KEY_ENV:
         raise ValueError(f'API keys are read from {API_KEY_ENV}.')
@@ -217,7 +221,8 @@ def build_fleet_launch(*, engine: str, image: str, engine_args: list[str], platf
     config = build_fleet_config(fleet=fleet, models=models, port=port, api_key_env=api_key_env,
                                 context_sizes=context_sizes, sessions=sessions)
     command = _native_command(engine=engine, image=image, engine_args=engine_args, bind=bind, port=port,
-                              mounts=mounts, config_file=config_file, api_key_env=api_key_env)
+                              mounts=mounts, config_file=config_file, api_key_env=api_key_env,
+                              container_name=container_name)
     return RadianceLaunch(command, config)
 
 
@@ -237,7 +242,8 @@ def build_server_launch(*, engine: str, image: str, engine_args: list[str],
                      max_batched_tokens: int | None = None,
                      rope_scaling: str | None = None,
                      api_key_env: str | None = None,
-                     config_file: Path | None = None) -> RadianceLaunch:
+                     config_file: Path | None = None,
+                     container_name: str = CONTAINER_NAME) -> RadianceLaunch:
     bind = _validate_container(engine, image, host, port, platform_id)
     profile = model.serving_profile(serving_profile)
     tensor_parallel = profile.tensor_parallel if tensor_parallel is None else tensor_parallel
@@ -283,9 +289,9 @@ def build_server_launch(*, engine: str, image: str, engine_args: list[str],
             thinking_effort=thinking_effort, api_key_env=api_key_env)
         command = _native_command(engine=engine, image=image, engine_args=engine_args, bind=bind, port=port,
                                   mounts=[(path, container_model_path(model))], config_file=config_file,
-                                  api_key_env=api_key_env)
+                                  api_key_env=api_key_env, container_name=container_name)
         return RadianceLaunch(command, config)
-    command = [engine, 'run', '--rm', '-it', '--name', CONTAINER_NAME]
+    command = [engine, 'run', '--rm', '-it', '--name', container_name]
     command.extend(upgrade_groups_for_podman(engine, list(engine_args)))
     if engine == 'podman':
         command += ['--security-opt', 'label=disable', '--userns=keep-id']
@@ -329,3 +335,47 @@ def build_server_launch(*, engine: str, image: str, engine_args: list[str],
     if thinking_effort != 'auto':
         command += ['--reasoning-effort', thinking_effort]
     return RadianceLaunch(command)
+
+
+def _systemd_word(value: str) -> str:
+    """Quote one ExecStart argument for systemd (specifiers and variables stay literal)."""
+    text = value.replace('\\', '\\\\').replace('"', '\\"').replace('%', '%%').replace('$', '$$')
+    return f'"{text}"' if not text or any(char in text for char in ' \t\'";') else text
+
+
+def build_user_service(command: list[str], *, engine_path: str, env_file: Path | None = None) -> str:
+    """Return a systemd user unit that runs a reviewed Radiance container command."""
+    if not command or command[0] not in {'podman', 'docker'} or command[1:2] != ['run']:
+        raise ValueError('Select Podman or Docker.')
+    if not engine_path.startswith('/'):
+        raise ValueError('The container engine needs an absolute path.')
+    args = [arg for arg in command[1:] if arg != '-it']
+    if '--name' not in args or args.count('--name') != 1:
+        raise ValueError('The Radiance service needs one container name.')
+    args[args.index('--name') + 1] = SERVICE_CONTAINER
+    engine = _systemd_word(engine_path)
+    lines = [
+        '[Unit]',
+        'Description=Radiance server (AI Toolbox Cockpit)',
+        'Wants=network-online.target',
+        'After=network-online.target',
+        '',
+        '[Service]',
+        'Type=simple',
+    ]
+    if env_file is not None:
+        lines.append('EnvironmentFile=' + str(env_file).replace('%', '%%'))
+    lines += [
+        f'ExecStartPre=-{engine} rm -f {SERVICE_CONTAINER}',
+        f'ExecStart={engine} ' + ' '.join(_systemd_word(arg) for arg in args),
+        f'ExecStop={engine} stop -t 30 {SERVICE_CONTAINER}',
+        'Restart=on-failure',
+        'RestartSec=30',
+        'TimeoutStopSec=60',
+        '',
+        '[Install]',
+        'WantedBy=default.target',
+        '',
+    ]
+    return '\n'.join(lines)
+

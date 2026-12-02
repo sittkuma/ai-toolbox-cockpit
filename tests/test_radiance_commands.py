@@ -727,3 +727,38 @@ def test_native_config_profile_fields_validate(model, field, value):
 def test_served_model_name_is_a_safe_config_key(model, name):
     with pytest.raises(ValueError, match='served model name'):
         RadianceModel.from_entry(dict(vars(model), served_model_name=name))
+
+
+def test_user_service_runs_the_reviewed_command_without_a_terminal(tmp_path):
+    from ai_toolbox_cockpit.backends.radiance.server_runner import (SERVICE_CONTAINER, build_server_launch,
+                                                                     build_user_service)
+    model, target = _rad(tmp_path, IQ8R_ID)
+    launch = build_server_launch(engine='podman', image=OFFICIAL_IMAGE, engine_args=['--device', '/dev/kfd'],
+                                 platform_id='r9700', model=model, model_path=target, port=18890,
+                                 api_key_env='RADIANCE_API_KEY', config_file=tmp_path / 'service.yaml',
+                                 container_name=SERVICE_CONTAINER)
+    unit = build_user_service(launch.command, engine_path='/usr/bin/podman', env_file=tmp_path / 'service.env')
+    lines = unit.splitlines()
+    start = next(line for line in lines if line.startswith('ExecStart='))
+    assert start.startswith('ExecStart=/usr/bin/podman run --rm --init --name radiance-cockpit-service ')
+    assert ' -it ' not in start and '-it' not in start.split()
+    assert start.endswith(f'--entrypoint radiance {OFFICIAL_IMAGE} --config /etc/radiance/radiance.yaml')
+    assert f'{(tmp_path / "service.yaml").resolve()}:/etc/radiance/radiance.yaml:ro' in start
+    assert '-e RADIANCE_API_KEY ' in start
+    assert f'EnvironmentFile={tmp_path / "service.env"}' in lines
+    assert 'ExecStartPre=-/usr/bin/podman rm -f radiance-cockpit-service' in lines
+    assert 'ExecStop=/usr/bin/podman stop -t 30 radiance-cockpit-service' in lines
+    assert 'Restart=on-failure' in lines and 'WantedBy=default.target' in lines
+    no_key = build_user_service(['podman', 'run', '--rm', '-it', '--name', 'x', 'image'], engine_path='/usr/bin/podman')
+    assert 'EnvironmentFile' not in no_key
+
+
+def test_user_service_quotes_arguments_for_systemd():
+    from ai_toolbox_cockpit.backends.radiance.server_runner import build_user_service
+    unit = build_user_service(['podman', 'run', '--rm', '-it', '--name', 'x', '-v', '/a b/50%$x.rad:/m.rad:ro', 'image'],
+                              engine_path='/usr/bin/podman')
+    assert '"/a b/50%%$$x.rad:/m.rad:ro"' in unit
+    for command, path in ((['podman', 'run', '--name', 'x'], 'podman'), (['ssh', 'run', '--name', 'x'], '/usr/bin/ssh'),
+                          (['podman', 'run', 'image'], '/usr/bin/podman')):
+        with pytest.raises(ValueError):
+            build_user_service(command, engine_path=path)

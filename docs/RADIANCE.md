@@ -266,3 +266,46 @@ watch -n 2 'curl -s http://127.0.0.1:18890/admin/fleet -H "Authorization: Bearer
 ```bash
 watch -n 2 rocm-smi --showmeminfo vram
 ```
+
+## Run as a user service
+
+**Install user service**, beside **Start Radiance**, installs the current selection (a single model or the fleet) as the systemd user service `radiance-cockpit.service`. The confirmation shows every file and the unit before anything is written:
+
+| File | Content |
+| --- | --- |
+| `~/.config/systemd/user/radiance-cockpit.service` | The reviewed container command, without the interactive terminal, in a container named `radiance-cockpit-service` |
+| `~/.config/ai-toolbox-cockpit/radiance/service.yaml` | The service's own copy of the Radiance configuration |
+| `~/.config/ai-toolbox-cockpit/radiance/service.env` | `RADIANCE_API_KEY`, only when **API key** is **From RADIANCE_API_KEY**; readable only by you (mode 600) |
+
+Cockpit then runs `systemctl --user daemon-reload`, `systemctl --user enable radiance-cockpit.service` and `systemctl --user restart radiance-cockpit.service`. The service restarts after a failure and starts again when you log in. To start it at boot before anyone logs in:
+
+```bash
+loginctl enable-linger "$USER"
+```
+
+Check and follow it:
+
+```bash
+systemctl --user status radiance-cockpit.service
+```
+
+```bash
+journalctl --user -u radiance-cockpit.service -f
+```
+
+To change the service, adjust the settings in Server Mode and press **Install user service** again; it replaces the files and restarts the service. **Start Radiance** keeps its own configuration file and container name, but uses the same port: stop the service first.
+
+```bash
+systemctl --user stop radiance-cockpit.service
+```
+
+To remove the service:
+
+```bash
+systemctl --user disable --now radiance-cockpit.service
+```
+
+```bash
+rm ~/.config/systemd/user/radiance-cockpit.service ~/.config/ai-toolbox-cockpit/radiance/service.env && systemctl --user daemon-reload
+```
+

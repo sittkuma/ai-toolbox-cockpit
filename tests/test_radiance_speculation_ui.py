@@ -349,3 +349,55 @@ def test_embedding_model_offers_no_drafter_or_thinking_controls():
                 for key, value in [('tp', '1'), ('context', '32768'), ('sessions', '8')]:
                     assert app.query_one(f'#radiance-{key}', Input).value == value
     asyncio.run(check())
+
+
+def test_install_user_service_writes_unit_config_and_private_key_then_enables_it(tmp_path):
+    import stat
+    from types import SimpleNamespace
+    from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
+    from ai_toolbox_cockpit.backends.radiance.server import (service_config_file, service_env_file,
+                                                             service_unit_file)
+    from ai_toolbox_cockpit.backends.radiance.server_runner import RadianceLaunch
+    fleet, = load_fleets()
+    save_backend_settings('radiance', {'layout': fleet.id, 'apikey': 'env'})
+    pushed = []
+    command = ['podman', 'run', '--rm', '-it', '--init', '--name', 'radiance-cockpit-service',
+               '-e', 'RADIANCE_API_KEY', '--entrypoint', 'radiance', 'docker.io/stilldeadcode/radiance:2.4.1',
+               '--config', '/etc/radiance/radiance.yaml']
+    class TestApp(App):
+        active_platform_id = 'r9700'
+        toolbox_catalog = load_toolbox_catalog()
+        def compose(self):
+            yield RadianceServerPanel(id='panel')
+    async def check():
+        module = 'ai_toolbox_cockpit.backends.radiance.server'
+        with patch(module + '.detect_container_engines', return_value=[SimpleNamespace(value='podman')]), \
+             patch(module + '.resolved_path', side_effect=lambda model, root=None: tmp_path / model.id), \
+             patch(module + '.build_fleet_launch', side_effect=lambda **kw: RadianceLaunch(command, 'models: {}\n')) as build, \
+             patch(module + '.shutil.which', return_value='/usr/bin/podman'), \
+             patch(module + '.subprocess.run') as run, \
+             patch.dict('os.environ', {'RADIANCE_API_KEY': 'service-secret'}):
+            app = TestApp()
+            async with app.run_test(size=(160, 60)) as pilot:
+                await pilot.pause()
+                app.push_screen = lambda screen, callback=None: pushed.append((screen, callback))
+                app.query_one('#panel', RadianceServerPanel).install_service()
+                kwargs = build.call_args.kwargs
+                assert kwargs['container_name'] == 'radiance-cockpit-service'
+                assert kwargs['config_file'] == service_config_file()
+                screen, callback = pushed[0]
+                assert 'service-secret' not in screen.message
+                assert 'radiance-cockpit.service' in screen.message
+                app.suspend = lambda: __import__('contextlib').nullcontext()
+                callback(True)
+                unit = service_unit_file().read_text()
+                assert unit.startswith('[Unit]') and '-it' not in unit.split()
+                assert f'EnvironmentFile={service_env_file()}' in unit
+                assert service_config_file().read_text() == 'models: {}\n'
+                assert service_env_file().read_text() == 'RADIANCE_API_KEY=service-secret\n'
+                assert stat.S_IMODE(service_env_file().stat().st_mode) == 0o600
+                assert [call.args[0] for call in run.call_args_list] == [
+                    ['systemctl', '--user', 'daemon-reload'],
+                    ['systemctl', '--user', 'enable', 'radiance-cockpit.service'],
+                    ['systemctl', '--user', 'restart', 'radiance-cockpit.service']]
+    asyncio.run(check())

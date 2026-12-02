@@ -1,6 +1,8 @@
 """Radiance server controls and reviewed launch preview."""
 import os
 import shlex
+import shutil
+import subprocess
 from pathlib import Path
 
 from textual import on
@@ -11,11 +13,13 @@ from textual.widgets import Button, Input, Label, Static
 from ai_toolbox_cockpit.backends.base import BackendServerPanel
 from ai_toolbox_cockpit.runtime.engines import detect_container_engines
 from ai_toolbox_cockpit.runtime.server_process import run_foreground_server
+from ai_toolbox_cockpit.runtime.terminal import pause_after_failure
 from ai_toolbox_cockpit.settings import config_path, get_backend_settings, save_backend_settings
 from ai_toolbox_cockpit.widgets import ConfirmModal, SearchableSelect
 from .fleet import load_fleets
 from .model_manager import get_model, get_models_dir, load_models, model_status, resolved_path, save_models_dir
-from .server_runner import API_KEY_ENV, CONTAINER_NAME, build_fleet_launch, build_server_launch
+from .server_runner import (API_KEY_ENV, CONTAINER_NAME, SERVICE_CONTAINER, SERVICE_NAME, build_fleet_launch,
+                            build_server_launch, build_user_service)
 
 SINGLE_MODEL_ROWS = ('#radiance-model-row', '#radiance-profile-row', '#radiance-profile-summary',
                      '#radiance-speculation-row', '#radiance-draft-row', '#radiance-draft-help',
@@ -25,6 +29,18 @@ SINGLE_MODEL_ROWS = ('#radiance-model-row', '#radiance-profile-row', '#radiance-
 
 def radiance_config_file() -> Path:
     return config_path().parent / 'radiance' / 'radiance.yaml'
+
+
+def service_config_file() -> Path:
+    return config_path().parent / 'radiance' / 'service.yaml'
+
+
+def service_env_file() -> Path:
+    return config_path().parent / 'radiance' / 'service.env'
+
+
+def service_unit_file() -> Path:
+    return config_path().parent.parent / 'systemd' / 'user' / SERVICE_NAME
 
 
 def _gpus(member) -> str:
@@ -56,6 +72,7 @@ class RadianceServerPanel(BackendServerPanel):
         self._draft_values = {}
         self._speculation_choice = None
         self._pending_config = None
+        self._pending_service = None
         self._fleet_inputs = {}
 
     def compose(self) -> ComposeResult:
@@ -108,7 +125,9 @@ class RadianceServerPanel(BackendServerPanel):
             with Horizontal(classes='inline-row'):
                 yield Button('Save Path', id='radiance-server-save-path')
                 yield Button('Scan Local', id='radiance-server-scan')
-            yield Button('Start Radiance', id='radiance-start', variant='primary')
+            with Horizontal(classes='inline-row'):
+                yield Button('Start Radiance', id='radiance-start', variant='primary')
+                yield Button('Install user service', id='radiance-install-service')
 
     def on_mount(self):
         # App CSS overrides DEFAULT_CSS; these dimensions define the panel layout.
@@ -356,19 +375,21 @@ class RadianceServerPanel(BackendServerPanel):
             raise ValueError(f'Set {API_KEY_ENV} before starting Cockpit, or set API key to Not required.')
         return API_KEY_ENV
 
+    def _build_launch(self, config_file: Path, container_name: str):
+        image_id = self.query_one('#radiance-image', SearchableSelect).value
+        image = self.app.toolbox_catalog.toolboxes.get(image_id)
+        if not image or image.backend != 'radiance' or image_id not in self.app.toolbox_catalog.platform(self.platform_id).toolbox_ids:
+            raise ValueError('Select a Radiance image for this platform.')
+        engine_args = list(self.app.toolbox_catalog.runtime_profiles[image.runtime_profile].engine_args)
+        fleet = self._selected_fleet()
+        if fleet is not None:
+            return self._fleet_launch(fleet, image, engine_args, config_file, container_name)
+        return self._single_launch(image, engine_args, config_file, container_name)
+
     @on(Button.Pressed, '#radiance-start')
     def start(self):
         try:
-            image_id = self.query_one('#radiance-image', SearchableSelect).value
-            image = self.app.toolbox_catalog.toolboxes.get(image_id)
-            if not image or image.backend != 'radiance' or image_id not in self.app.toolbox_catalog.platform(self.platform_id).toolbox_ids:
-                raise ValueError('Select a Radiance image for this platform.')
-            engine_args = list(self.app.toolbox_catalog.runtime_profiles[image.runtime_profile].engine_args)
-            fleet = self._selected_fleet()
-            if fleet is not None:
-                launch = self._fleet_launch(fleet, image, engine_args)
-            else:
-                launch = self._single_launch(image, engine_args)
+            launch = self._build_launch(radiance_config_file(), CONTAINER_NAME)
         except (ValueError, OSError) as error:
             self.notify(str(error), severity='error')
             return
@@ -380,7 +401,7 @@ class RadianceServerPanel(BackendServerPanel):
         self.app.push_screen(ConfirmModal(message + shlex.join(launch.command),
                                          yes_text='Start', copy_text=shlex.join(launch.command)), self._confirmed)
 
-    def _fleet_launch(self, fleet, image, engine_args):
+    def _fleet_launch(self, fleet, image, engine_args, config_file, container_name):
         values = {key: self.query_one(f'#radiance-{key}', Input).value.strip() for key in ('directory', 'host', 'port')}
         if not values['directory']:
             raise ValueError('Enter a model directory.')
@@ -409,9 +430,9 @@ class RadianceServerPanel(BackendServerPanel):
             models[model.id], paths[model.id] = model, path
         launch = build_fleet_launch(
             engine=selections['engine'], image=image.image, engine_args=engine_args, platform_id=self.platform_id,
-            fleet=fleet, models=models, model_paths=paths, config_file=radiance_config_file(),
+            fleet=fleet, models=models, model_paths=paths, config_file=config_file,
             host=values['host'], port=int(values['port']), api_key_env=self._api_key_env(selections['apikey']),
-            context_sizes=contexts, sessions=requests)
+            context_sizes=contexts, sessions=requests, container_name=container_name)
         saved = get_backend_settings('radiance')
         stored = {}
         for key, entered in (('fleet_context', contexts), ('fleet_sessions', requests)):
@@ -420,7 +441,7 @@ class RadianceServerPanel(BackendServerPanel):
         self._pending_settings = {**values, **selections, 'models_dir': str(root), **stored}
         return launch
 
-    def _single_launch(self, image, engine_args):
+    def _single_launch(self, image, engine_args, config_file, container_name):
         values = {key: self.query_one(f'#radiance-{key}', Input).value.strip()
                   for key in ('directory', 'host', 'port', 'tp', 'context', 'scaling', 'sessions')}
         if not values['directory']:
@@ -457,7 +478,7 @@ class RadianceServerPanel(BackendServerPanel):
             draft_tokens=draft_tokens,
             vision_enabled=selections['vision'] == 'enabled',
             thinking_effort=selections['thinking'] if model.task == 'chat' else 'auto', placement='all_vram',
-            api_key_env=api_key_env, config_file=radiance_config_file())
+            api_key_env=api_key_env, config_file=config_file, container_name=container_name)
         self._pending_settings = {**values, **selections, 'draft_tokens': self.query_one('#radiance-draft-tokens', Input).value,
                                   'models_dir': str(Path(values['directory']).expanduser().resolve())}
         return launch
@@ -476,3 +497,69 @@ class RadianceServerPanel(BackendServerPanel):
         save_backend_settings('radiance', self._pending_settings)
         with self.app.suspend():
             run_foreground_server(self._pending_command, self._pending_command[0], CONTAINER_NAME)
+
+    @on(Button.Pressed, '#radiance-install-service')
+    def install_service(self):
+        try:
+            launch = self._build_launch(service_config_file(), SERVICE_CONTAINER)
+            engine = launch.command[0]
+            engine_path = shutil.which(engine) or f'/usr/bin/{engine}'
+            uses_key = API_KEY_ENV in launch.command
+            unit = build_user_service(launch.command, engine_path=engine_path,
+                                      env_file=service_env_file() if uses_key else None)
+        except (ValueError, OSError) as error:
+            self.notify(str(error), severity='error')
+            return
+        self._pending_service = (launch, unit, uses_key)
+        files = [str(service_unit_file())]
+        if launch.config is not None:
+            files.append(str(service_config_file()))
+        if uses_key:
+            files.append(f'{service_env_file()} ({API_KEY_ENV}, readable only by you)')
+        message = ('Install and start the Radiance user service?\n\nWrites:\n' + '\n'.join(f'  {item}' for item in files)
+                   + f'\n\nThen runs systemctl --user daemon-reload, enable {SERVICE_NAME} and restart it. '
+                   'To start it at boot before you log in, also run: loginctl enable-linger\n\n')
+        if launch.config:
+            message += f'{launch.config}\n'
+        self.app.push_screen(ConfirmModal(message + unit, yes_text='Install', copy_text=unit),
+                             self._service_confirmed)
+
+    def _service_confirmed(self, confirmed):
+        if not confirmed:
+            return
+        launch, unit, uses_key = self._pending_service
+        try:
+            if launch.config is not None:
+                service_config_file().parent.mkdir(parents=True, exist_ok=True)
+                service_config_file().write_text(launch.config, encoding='utf-8')
+            if uses_key:
+                key = os.environ.get(API_KEY_ENV, '')
+                if not key or '\n' in key:
+                    raise ValueError(f'Set {API_KEY_ENV} before starting Cockpit, or set API key to Not required.')
+                service_env_file().parent.mkdir(parents=True, exist_ok=True)
+                descriptor = os.open(service_env_file(), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
+                    stream.write(f'{API_KEY_ENV}={key}\n')
+                os.chmod(service_env_file(), 0o600)
+            service_unit_file().parent.mkdir(parents=True, exist_ok=True)
+            service_unit_file().write_text(unit, encoding='utf-8')
+        except (ValueError, OSError) as error:
+            self.notify(str(error), severity='error')
+            return
+        save_backend_settings('radiance', self._pending_settings)
+        failed = None
+        with self.app.suspend():
+            for command in (['systemctl', '--user', 'daemon-reload'],
+                            ['systemctl', '--user', 'enable', SERVICE_NAME],
+                            ['systemctl', '--user', 'restart', SERVICE_NAME]):
+                try:
+                    subprocess.run(command, check=True)
+                except (OSError, subprocess.SubprocessError) as error:
+                    failed = f'{shlex.join(command)} failed: {error}'
+                    pause_after_failure(failed)
+                    break
+        if failed:
+            self.notify('The service files are written; systemctl could not start the service.', severity='error')
+        else:
+            self.notify(f'Radiance user service started. Logs: journalctl --user -u {SERVICE_NAME} -f')
+
