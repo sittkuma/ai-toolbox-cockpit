@@ -97,7 +97,7 @@ class CatalogTests(unittest.TestCase):
             "r9700-hipfire-rocm-10-1": "docker.io/kyuz0/amd-r9700-toolboxes:hipfire-rocm-10.1",
             "r9700-strata-rocm-10-1": "docker.io/kyuz0/amd-r9700-toolboxes:strata-rocm-10.1",
             "r9700-radiance-rocm-10-1": "docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1",
-            "r9700-radiance-2-4-1": "docker.io/stilldeadcode/radiance:2.4.1",
+            "r9700-radiance-2-5-0": "docker.io/stilldeadcode/radiance:2.5.0",
             "r9700-tcclaviger-flash-next-tp2": "docker.io/tcclaviger/vllm:latest",
             "r9700-r9v-v044-rocm-10": "docker.io/kyuz0/amd-r9700-toolboxes:r9v-rocm-10.0-current",
             "r9700-ggz14-mxfp4-tp1": "docker.io/kyuz0/amd-r9700-vllm-toolboxes:ggz14-tp1",

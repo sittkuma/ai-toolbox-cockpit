@@ -165,6 +165,7 @@ def test_catalogue_replaces_legacy_models_with_exact_qualified_iqrv4():
     from ai_toolbox_cockpit.backends.radiance.model_manager import load_models
     models = load_models()
     assert [model.id for model in models] == ['radiance-qwen38-flash-iqrv4-679c9432',
+                                              'radiance-qwen4-35b-a3b-iq8r-df2-7e3f4bfd',
                                               'radiance-qwen38-27b-iq8r-dflash-c127a341',
                                               'radiance-minicpm5-2b-iq8r-5fdbcc99',
                                               'radiance-qwen3-embedding-4b-5cf2132a',
@@ -310,10 +311,11 @@ def test_explicit_default_profile_preserves_measured_slot_allocation(launch, rad
 
 
 IQ8R_ID = 'radiance-qwen38-27b-iq8r-dflash-c127a341'
+QWEN4_ID = 'radiance-qwen4-35b-a3b-iq8r-df2-7e3f4bfd'
 MINICPM_ID = 'radiance-minicpm5-2b-iq8r-5fdbcc99'
 EMBED_ID = 'radiance-qwen3-embedding-4b-5cf2132a'
 RERANK_ID = 'radiance-qwen3-reranker-4b-22e68366'
-OFFICIAL_IMAGE = 'docker.io/stilldeadcode/radiance:2.4.1'
+OFFICIAL_IMAGE = 'docker.io/stilldeadcode/radiance:2.5.0'
 
 
 def _rad(tmp_path, model_id):
@@ -354,7 +356,7 @@ def test_iq8r_catalogue_record_is_pinned_to_two_gpu_low_ram_profile():
         'qwen3.8-27b-iq8r-dflash.rad', 30876340224)
     assert (model.speculation, model.draft_tokens, model.config_format, model.kv_cache_dtype) == (
         'dflash2', 'auto', 'native-yaml', 'i8')
-    assert model.toolbox_ids == ('r9700-radiance-rocm-10-1', 'r9700-radiance-2-4-1')
+    assert model.toolbox_ids == ('r9700-radiance-rocm-10-1', 'r9700-radiance-2-5-0')
     profile = model.serving_profile()
     assert (profile.id, profile.tensor_parallel, profile.context_size, profile.default_sessions) == (
         'tp2-low-ram', 2, 256000, 2)
@@ -484,7 +486,7 @@ def test_retrieval_checkpoints_are_pinned_complete_file_sets(model_id, repo, rev
     assert {'config.json', 'tokenizer.json', 'model-00001-of-00002.safetensors',
             'model-00002-of-00002.safetensors'} <= {path for path, _ in model.files}
     assert (model.speculation, model.vision, model.tensor_parallel) == ('none', False, 1)
-    assert model.toolbox_ids == ('r9700-radiance-2-4-1',)
+    assert model.toolbox_ids == ('r9700-radiance-2-5-0',)
 
 
 def test_checkpoint_download_is_revision_pinned_and_lists_every_file(tmp_path):
@@ -554,14 +556,16 @@ memory:
 scheduler:
   load-timeout: 600s
 models:
-  qwen3.8-27b:
-    model: /models/qwen3.8-27b-iq8r-dflash.rad
+  qwen4-35b-a3b:
+    model: /models/qwen4-35b-a3b-iq8r-df2.rad
     tp: 2
     pin: true
     priority: 10
     max-num-seqs: 2
-    max-model-len: 256000
+    max-model-len: 524288
     kv-cache-dtype: i8
+    ngram-placement: disk
+    checkpoint-slots: 32
     embedding-placement: vram
     vision-tower-placement: vram
     max-num-batched-tokens: 2048
@@ -602,13 +606,14 @@ models:
 """
 
 
-def test_fleet_keeps_27b_pinned_and_gives_every_model_one_priority():
+def test_fleet_keeps_qwen4_pinned_and_gives_every_model_one_priority():
     from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
     fleet, = load_fleets()
-    assert fleet.toolbox_ids == ('r9700-radiance-2-4-1',)
+    assert fleet.toolbox_ids == ('r9700-radiance-2-5-0',)
     members = {member.model_id: member for member in fleet.members}
-    assert members[IQ8R_ID].pin and members[IQ8R_ID].sessions == 2 and members[IQ8R_ID].context_size == 256000
-    assert members[IQ8R_ID].sessions_label == '27B concurrent requests'
+    assert members[QWEN4_ID].pin and members[QWEN4_ID].sessions == 2 and members[QWEN4_ID].context_size == 524288
+    assert members[QWEN4_ID].sessions_label == '35B concurrent requests'
+    assert IQ8R_ID not in members
     on_demand = [members[key] for key in (MINICPM_ID, EMBED_ID, RERANK_ID)]
     assert not any(member.pin for member in on_demand)
     # Radiance reclaims cache flex only from models of equal or lower priority.
@@ -622,7 +627,7 @@ def test_fleet_launch_mounts_every_model_and_generates_the_fleet_config(tmp_path
     from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_launch
     fleet, = load_fleets()
     models, paths = {}, {}
-    for model_id in (IQ8R_ID, MINICPM_ID):
+    for model_id in (QWEN4_ID, MINICPM_ID):
         model, target = _rad(tmp_path, model_id)
         models[model_id], paths[model_id] = model, target
     for model_id in (EMBED_ID, RERANK_ID):
@@ -644,21 +649,21 @@ def test_fleet_launch_mounts_every_model_and_generates_the_fleet_config(tmp_path
                            fleet=fleet, models=models, model_paths=paths, config_file=tmp_path / 'r.yaml')
 
 
-@pytest.mark.parametrize('context', [256001, 1000001, 4000000])
+@pytest.mark.parametrize('context', [524289, 1048577, 4000000])
 def test_fleet_context_overrides_above_defaults_reach_config_unchanged(context):
     from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
     from ai_toolbox_cockpit.backends.radiance.model_manager import load_models
     from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_config
     fleet, = load_fleets()
     config = build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
-                                api_key_env=None, context_sizes={IQ8R_ID: context, EMBED_ID: context + 1})
-    section = config.split('  qwen3.8-27b:\n', 1)[1].split('  minicpm5-2b:\n', 1)[0]
+                                api_key_env=None, context_sizes={QWEN4_ID: context, EMBED_ID: context + 1})
+    section = config.split('  qwen4-35b-a3b:\n', 1)[1].split('  minicpm5-2b:\n', 1)[0]
     assert f'    max-model-len: {context}\n' in section
     assert f'    max-model-len: {context + 1}\n' in config.split('  qwen3-embedding-4b:\n', 1)[1]
     for bad in (0, -1, True, '1000'):
         with pytest.raises(ValueError, match='Context'):
             build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
-                               api_key_env=None, context_sizes={IQ8R_ID: bad})
+                               api_key_env=None, context_sizes={QWEN4_ID: bad})
 
 
 @pytest.mark.parametrize('requests', [1, 2, 8])
@@ -668,12 +673,12 @@ def test_fleet_concurrent_request_overrides_reach_config(requests):
     from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_config
     fleet, = load_fleets()
     config = build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
-                                api_key_env=None, sessions={IQ8R_ID: requests})
-    section = config.split('  qwen3.8-27b:\n', 1)[1].split('  minicpm5-2b:\n', 1)[0]
+                                api_key_env=None, sessions={QWEN4_ID: requests})
+    section = config.split('  qwen4-35b-a3b:\n', 1)[1].split('  minicpm5-2b:\n', 1)[0]
     assert f'    max-num-seqs: {requests}\n' in section
 
 
-@pytest.mark.parametrize('requests', [0, 9, True, '2'])
+@pytest.mark.parametrize('requests', [0, 17, True, '2'])
 def test_fleet_concurrent_requests_stay_within_the_profile(requests):
     from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
     from ai_toolbox_cockpit.backends.radiance.model_manager import load_models
@@ -681,15 +686,15 @@ def test_fleet_concurrent_requests_stay_within_the_profile(requests):
     fleet, = load_fleets()
     with pytest.raises(ValueError, match='concurrent requests'):
         build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
-                           api_key_env=None, sessions={IQ8R_ID: requests})
+                           api_key_env=None, sessions={QWEN4_ID: requests})
 
 
 @pytest.mark.parametrize('change', [
     dict(members=[]), dict(toolbox_ids=[]), dict(id='Bad ID'),
-    dict(members=[dict(model_id=IQ8R_ID, profile='tp2-low-ram', tensor_parallel=2, priority=1)]),
+    dict(members=[dict(model_id=QWEN4_ID, profile='tp2-low-ram', tensor_parallel=2, priority=1)]),
     dict(members=[dict(model_id='missing', tensor_parallel=1, pin=True)]),
-    dict(members=[dict(model_id=IQ8R_ID, profile='tp2-low-ram', tensor_parallel=2, pin=True, idle_unload='15m')]),
-    dict(members=[dict(model_id=IQ8R_ID, profile='tp2-low-ram', tensor_parallel=2, pin=True, cards=[0])]),
+    dict(members=[dict(model_id=QWEN4_ID, profile='tp2-low-ram', tensor_parallel=2, pin=True, idle_unload='15m')]),
+    dict(members=[dict(model_id=QWEN4_ID, profile='tp2-low-ram', tensor_parallel=2, pin=True, cards=[0])]),
     dict(members=[dict(model_id=EMBED_ID, profile='tp1', tensor_parallel=1, pin=True, idle_unload='soon')]),
 ])
 def test_fleet_records_validate(change):
@@ -762,3 +767,18 @@ def test_user_service_quotes_arguments_for_systemd():
                           (['podman', 'run', 'image'], '/usr/bin/podman')):
         with pytest.raises(ValueError):
             build_user_service(command, engine_path=path)
+
+
+def test_qwen4_catalogue_record_is_pinned_to_the_radiance_25_two_gpu_profile():
+    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
+    model = get_model(QWEN4_ID)
+    assert (model.repo, model.revision, model.filename, model.size_bytes) == (
+        'StillDeadcode/qwen4-35b-a3b-iq8r-rtn', '7e3f4bfd8a54687af4be6066ee30508b51b7e84b',
+        'qwen4-35b-a3b-iq8r-df2.rad', 58201735168)
+    assert (model.speculation, model.draft_tokens, model.kv_cache_dtype, model.context_size) == (
+        'dflash2', 'auto', 'i8', 1048576)
+    assert model.toolbox_ids == ('r9700-radiance-2-5-0',)
+    profile = model.serving_profile()
+    assert (profile.tensor_parallel, profile.context_size, profile.default_sessions, profile.max_sessions) == (2, 524288, 2, 16)
+    assert (profile.ngram_placement, profile.checkpoint_slots, profile.embedding_placement,
+            profile.vision_tower_placement) == ('disk', 32, 'vram', 'vram')
