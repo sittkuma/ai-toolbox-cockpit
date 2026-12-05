@@ -4453,6 +4453,7 @@
           "default_profile": "tp2-low-ram",
           "toolbox_ids": [
             "r9700-radiance-rocm-10-1",
+            "r9700-radiance-2-4-1",
             "r9700-radiance-2-5-0"
           ],
           "config_format": "native-yaml",
@@ -4493,6 +4494,7 @@
           "default_profile": "tp2-low-ram",
           "toolbox_ids": [
             "r9700-radiance-rocm-10-1",
+            "r9700-radiance-2-4-1",
             "r9700-radiance-2-5-0"
           ],
           "config_format": "native-yaml",
@@ -4589,6 +4591,7 @@
           "max_sessions": 16,
           "default_profile": "tp1",
           "toolbox_ids": [
+            "r9700-radiance-2-4-1",
             "r9700-radiance-2-5-0"
           ],
           "config_format": "native-yaml",
@@ -4696,6 +4699,7 @@
           "max_sessions": 16,
           "default_profile": "tp1",
           "toolbox_ids": [
+            "r9700-radiance-2-4-1",
             "r9700-radiance-2-5-0"
           ],
           "config_format": "native-yaml",
@@ -4718,6 +4722,63 @@
       ],
       "config": {
         "fleets": [
+          {
+            "id": "r9700-qwen27-minicpm-retrieval",
+            "name": "Qwen3.8-27B + MiniCPM5-2B + Qwen3 embedder and reranker",
+            "description": "Qwen3.8-27B stays loaded on both GPUs. MiniCPM5-2B, the embedder and the reranker load on request and unload after 15 minutes idle. All four share one priority, so a load can take back unused Qwen3.8-27B cache.",
+            "toolbox_ids": [
+              "r9700-radiance-2-4-1",
+              "r9700-radiance-2-5-0"
+            ],
+            "gpu_headroom_mib": 160,
+            "load_timeout_s": 600,
+            "members": [
+              {
+                "model_id": "radiance-qwen38-27b-iq8r-dflash-c127a341",
+                "profile": "tp2-low-ram",
+                "tensor_parallel": 2,
+                "pin": true,
+                "priority": 10,
+                "sessions": 2,
+                "context_size": 256000,
+                "label": "Qwen3.8-27B context",
+                "sessions_label": "27B concurrent requests"
+              },
+              {
+                "model_id": "radiance-minicpm5-2b-iq8r-5fdbcc99",
+                "profile": "tp2-low-ram",
+                "tensor_parallel": 2,
+                "priority": 10,
+                "idle_unload": "15m",
+                "context_size": 32768,
+                "label": "MiniCPM5-2B context"
+              },
+              {
+                "model_id": "radiance-qwen3-embedding-4b-5cf2132a",
+                "profile": "tp1",
+                "tensor_parallel": 1,
+                "cards": [
+                  0
+                ],
+                "priority": 10,
+                "idle_unload": "15m",
+                "label": "Embedder context",
+                "context_size": 32768
+              },
+              {
+                "model_id": "radiance-qwen3-reranker-4b-22e68366",
+                "profile": "tp1",
+                "tensor_parallel": 1,
+                "cards": [
+                  1
+                ],
+                "priority": 10,
+                "idle_unload": "15m",
+                "label": "Reranker context",
+                "context_size": 32768
+              }
+            ]
+          },
           {
             "id": "r9700-qwen4-minicpm-retrieval",
             "name": "Qwen4-35B-A3B + MiniCPM5-2B + Qwen3 embedder and reranker",

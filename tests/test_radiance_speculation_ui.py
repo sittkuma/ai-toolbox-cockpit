@@ -253,7 +253,7 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
     from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
     from ai_toolbox_cockpit.backends.radiance.server import SINGLE_MODEL_ROWS, radiance_config_file
     from ai_toolbox_cockpit.backends.radiance.server_runner import RadianceLaunch
-    fleet, = load_fleets()
+    fleet = next(item for item in load_fleets() if item.id == 'r9700-qwen4-minicpm-retrieval')
     save_backend_settings('radiance', {'model': 'radiance-qwen38-27b-iq8r-dflash-c127a341'})
     pushed = []
     class TestApp(App):
@@ -272,6 +272,8 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
                 await pilot.pause()
                 layout = app.query_one('#radiance-layout', SearchableSelect)
                 assert layout.value == 'single'
+                assert [value for _, value in layout._options] == [
+                    'single', 'r9700-qwen27-minicpm-retrieval', 'r9700-qwen4-minicpm-retrieval']
                 assert app.query_one('#radiance-model-row').display
                 layout.value = fleet.id
                 await pilot.pause()
@@ -282,14 +284,14 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
                 assert 'qwen3-reranker-4b' in summary and 'GPU 1' in summary
                 image = app.query_one('#radiance-image', SearchableSelect)
                 assert [value for _, value in image._options] == ['r9700-radiance-2-5-0']
-                context = app.query_one('#radiance-fleet-context-0-0', Input)
-                assert context.display or app.query_one('#radiance-fleet-context-row-0-0').display
+                context = app.query_one('#radiance-fleet-context-1-0', Input)
+                assert context.display or app.query_one('#radiance-fleet-context-row-1-0').display
                 assert context.value == '524288'
-                assert app.query_one('#radiance-fleet-context-0-1', Input).value == '32768'
+                assert app.query_one('#radiance-fleet-context-1-1', Input).value == '32768'
                 context.value = '1000001'
-                requests = app.query_one('#radiance-fleet-sessions-0-0', Input)
-                assert requests.value == '2' and app.query_one('#radiance-fleet-sessions-row-0-0').display
-                assert not app.query('#radiance-fleet-sessions-0-1')
+                requests = app.query_one('#radiance-fleet-sessions-1-0', Input)
+                assert requests.value == '2' and app.query_one('#radiance-fleet-sessions-row-1-0').display
+                assert not app.query('#radiance-fleet-sessions-1-1')
                 requests.value = '1'
                 panel = app.query_one('#panel', RadianceServerPanel)
                 app.push_screen = lambda screen, callback=None: pushed.append((screen, callback))
@@ -311,18 +313,18 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
                 await pilot.pause()
                 assert app.query_one('#radiance-model-row').display
                 assert not app.query_one('#radiance-fleet-summary').display
-                assert not app.query_one('#radiance-fleet-context-row-0-0').display
-                assert not app.query_one('#radiance-fleet-sessions-row-0-0').display
+                assert not app.query_one('#radiance-fleet-context-row-1-0').display
+                assert not app.query_one('#radiance-fleet-sessions-row-1-0').display
             reopened = TestApp()
             async with reopened.run_test(size=(160, 60)) as pilot:
                 await pilot.pause()
                 assert reopened.query_one('#radiance-layout', SearchableSelect).value == fleet.id
-                assert reopened.query_one('#radiance-fleet-context-0-0', Input).value == '1000001'
-                assert reopened.query_one('#radiance-fleet-sessions-0-0', Input).value == '1'
-                assert reopened.query_one('#radiance-fleet-context-row-0-0').display
+                assert reopened.query_one('#radiance-fleet-context-1-0', Input).value == '1000001'
+                assert reopened.query_one('#radiance-fleet-sessions-1-0', Input).value == '1'
+                assert reopened.query_one('#radiance-fleet-context-row-1-0').display
                 reopened.query_one('#panel', RadianceServerPanel).refresh_model_inventory()
                 await pilot.pause()
-                assert reopened.query_one('#radiance-fleet-context-0-0', Input).value == '1000001'
+                assert reopened.query_one('#radiance-fleet-context-1-0', Input).value == '1000001'
     asyncio.run(check())
 
 
@@ -345,7 +347,7 @@ def test_embedding_model_offers_no_drafter_or_thinking_controls():
                 assert speculation.disabled and app.query_one('#radiance-draft-tokens', Input).disabled
                 assert app.query_one('#radiance-thinking', SearchableSelect).disabled
                 assert app.query_one('#radiance-vision', SearchableSelect).disabled
-                assert [value for _, value in app.query_one('#radiance-image', SearchableSelect)._options] == ['r9700-radiance-2-5-0']
+                assert [value for _, value in app.query_one('#radiance-image', SearchableSelect)._options] == ['r9700-radiance-2-4-1', 'r9700-radiance-2-5-0']
                 for key, value in [('tp', '1'), ('context', '32768'), ('sessions', '8')]:
                     assert app.query_one(f'#radiance-{key}', Input).value == value
     asyncio.run(check())
@@ -358,7 +360,7 @@ def test_install_user_service_writes_unit_config_and_private_key_then_enables_it
     from ai_toolbox_cockpit.backends.radiance.server import (service_config_file, service_env_file,
                                                              service_unit_file)
     from ai_toolbox_cockpit.backends.radiance.server_runner import RadianceLaunch
-    fleet, = load_fleets()
+    fleet = next(item for item in load_fleets() if item.id == 'r9700-qwen4-minicpm-retrieval')
     save_backend_settings('radiance', {'layout': fleet.id, 'apikey': 'env'})
     pushed = []
     command = ['podman', 'run', '--rm', '-it', '--init', '--name', 'radiance-cockpit-service',
