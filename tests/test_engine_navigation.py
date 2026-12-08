@@ -110,8 +110,7 @@ class EngineNavigationTests(IsolatedAsyncioTestCase):
             return_value=(ContainerEngine.PODMAN,),
         ):
             save_backend_settings('radiance', {'models_dir':directory})
-            models = load_models()
-            model = next(item for item in models if item.id == 'radiance-qwen38-flash-iqrv4-679c9432')
+            model, = (model for model in load_models() if model.family == 'qwen38_flash')
             target = Path(directory)/model.directory/model.filename
             target.parent.mkdir()
             # Sparse metadata fixture only; no model download or inference.
@@ -124,7 +123,8 @@ class EngineNavigationTests(IsolatedAsyncioTestCase):
                 await pilot.pause()
                 self.assertEqual(app.query_one('#model-content-switcher').current, 'model-panel-radiance')
                 rows = app.query_one('#radiance-local-models', DataTable).rows
-                self.assertEqual({key.value for key in rows}, {item.id for item in models})
+                self.assertEqual({key.value for key in rows},
+                                 {entry.id for entry in load_models() if 'r9700' in entry.platforms})
                 models = app.query_one('#model-panel-radiance')
                 with patch.object(app, 'push_screen') as confirm:
                     models.download_pressed()
@@ -232,3 +232,16 @@ class EngineNavigationTests(IsolatedAsyncioTestCase):
             self.assertTrue(depth.disabled)
             self.assertTrue(reset.disabled)
             self.assertIn('disabled',str(app.query_one('#radiance-draft-help').render()))
+
+
+class MixedEngineChoiceTests(IsolatedAsyncioTestCase):
+    def test_named_usb4_engine_keeps_standard_vllm_available(self):
+        from ai_toolbox_cockpit.catalog.loader import load_toolbox_catalog
+        from ai_toolbox_cockpit.views.engine_choices import engine_choices
+        catalog = load_toolbox_catalog()
+        choices = engine_choices(catalog, 'strix-halo')
+        self.assertEqual(choices['vllm'].toolbox_id, '')
+        self.assertEqual(choices['vllm-amd'].toolbox_id, 'strix-vllm-amd-usb4')
+        self.assertEqual(choices['vllm-amd'].backend_id, 'vllm')
+        self.assertEqual(engine_choices(catalog, 'r9700')['vllm'].toolbox_id, 'r9700-vllm-714-fp8')
+        self.assertNotIn('vllm-amd', engine_choices(catalog, 'gb10'))

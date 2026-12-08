@@ -21,6 +21,8 @@ class RadianceLaunch:
     """A reviewed container command and, for native YAML, the configuration it mounts."""
     command: list[str]
     config: str | None = None
+
+
 _PROFILE_MODEL_KEYS = (
     ('ngram_placement', 'ngram-placement'),
     ('checkpoint_slots', 'checkpoint-slots'),
@@ -67,7 +69,7 @@ def container_model_path(model: RadianceModel) -> str:
 
 
 def _model_keys(model: RadianceModel, profile: RadianceServingProfile, *, tensor_parallel: int,
-                context_size: int, sessions: int, max_batched_tokens: int) -> dict:
+                context_size: int, sessions: int, max_batched_tokens: int | None) -> dict:
     served = {
         'model': container_model_path(model),
         'tp': tensor_parallel,
@@ -80,7 +82,8 @@ def _model_keys(model: RadianceModel, profile: RadianceServingProfile, *, tensor
         value = getattr(profile, field)
         if value is not None:
             served[key] = value
-    served['max-num-batched-tokens'] = max_batched_tokens
+    if max_batched_tokens is not None:
+        served['max-num-batched-tokens'] = max_batched_tokens
     return served
 
 
@@ -93,7 +96,7 @@ def _server_level(port: int, api_key_env: str | None) -> dict:
 
 def build_radiance_config(*, model: RadianceModel, profile: RadianceServingProfile,
                           port: int, tensor_parallel: int,
-                          context_size: int, sessions: int, max_batched_tokens: int,
+                          context_size: int, sessions: int, max_batched_tokens: int | None,
                           depth: int | str, vision_enabled: bool, thinking_effort: str,
                           api_key_env: str | None) -> str:
     """Return the native Radiance YAML for one model."""
@@ -134,7 +137,7 @@ def build_fleet_config(*, fleet: RadianceFleet, models: dict[str, RadianceModel]
             model, profile, tensor_parallel=member.tensor_parallel,
             context_size=context_sizes.get(member.model_id) or member.context_size or profile.context_size or model.context_size,
             sessions=requests,
-            max_batched_tokens=member.max_batched_tokens or profile.max_batched_tokens or 2048)
+            max_batched_tokens=member.max_batched_tokens or profile.max_batched_tokens)
         served = {'model': keys.pop('model'), 'tp': keys.pop('tp')}
         if member.cards:
             served['cards'] = list(member.cards)
@@ -157,9 +160,12 @@ def build_fleet_config(*, fleet: RadianceFleet, models: dict[str, RadianceModel]
                            'scheduler': scheduler, 'models': entries})
 
 
-def _validate_container(engine: str, image: str, host: str, port: int, platform_id: str):
-    if platform_id != 'r9700':
-        raise ValueError('This Radiance toolbox is qualified for R9700 only.')
+def _validate_platform(platform_id: str, models) -> None:
+    if platform_id not in {'r9700', 'strix-halo'} or any(platform_id not in model.platforms for model in models):
+        raise ValueError('Select a Radiance model profile for this platform.')
+
+
+def _validate_container(engine: str, image: str, host: str, port: int):
     if engine not in {'podman', 'docker'}:
         raise ValueError('Select Podman or Docker.')
     if not image or image.startswith('-'):
@@ -209,7 +215,8 @@ def build_fleet_launch(*, engine: str, image: str, engine_args: list[str], platf
                        context_sizes: dict[str, int] | None = None,
                        sessions: dict[str, int] | None = None,
                        container_name: str = CONTAINER_NAME) -> RadianceLaunch:
-    bind = _validate_container(engine, image, host, port, platform_id)
+    _validate_platform(platform_id, models.values())
+    bind = _validate_container(engine, image, host, port)
     if api_key_env is not None and api_key_env != API_KEY_ENV:
         raise ValueError(f'API keys are read from {API_KEY_ENV}.')
     mounts = []
@@ -237,33 +244,45 @@ def build_server_launch(*, engine: str, image: str, engine_args: list[str],
                      context_size: int | None = None,
                      sessions: int | None = None, speculation: str = 'baseline',
                      draft_tokens: int | None = None, vision_enabled: bool | None = None,
-                     thinking_effort: str = 'auto', placement: str = 'all_vram',
+                     thinking_effort: str = 'auto', placement: str | None = None,
                      host_pool_mib: int | None = None,
+                     gpu_memory_mib: int | None = None,
                      max_batched_tokens: int | None = None,
                      rope_scaling: str | None = None,
                      api_key_env: str | None = None,
                      config_file: Path | None = None,
                      container_name: str = CONTAINER_NAME) -> RadianceLaunch:
-    bind = _validate_container(engine, image, host, port, platform_id)
+    _validate_platform(platform_id, [model])
+    bind = _validate_container(engine, image, host, port)
     profile = model.serving_profile(serving_profile)
+    placement = profile.placement if placement is None else placement
+    host_pool_mib = profile.host_pool_mib if host_pool_mib is None else host_pool_mib
+    gpu_memory_mib = profile.gpu_memory_mib if gpu_memory_mib is None else gpu_memory_mib
+    max_batched_tokens = profile.max_batched_tokens if max_batched_tokens is None else max_batched_tokens
     tensor_parallel = profile.tensor_parallel if tensor_parallel is None else tensor_parallel
     if type(tensor_parallel) is not int or tensor_parallel != profile.tensor_parallel:
         raise ValueError(f'This qualified profile uses {profile.tensor_parallel} GPU(s).')
     context_size = (profile.context_size or model.context_size) if context_size is None else context_size
-    max_batched_tokens = (profile.max_batched_tokens or 2048) if max_batched_tokens is None else max_batched_tokens
     sessions = profile.default_sessions if sessions is None else sessions
     rope_scaling = profile.rope_scaling if rope_scaling is None else rope_scaling
     validate_rope_scaling(rope_scaling)
     if type(context_size) is not int or context_size < 1:
         raise ValueError('Context must be a positive integer.')
-    if type(sessions) is not int or not 1 <= sessions <= profile.max_sessions or not 1 <= max_batched_tokens <= context_size:
+    if type(sessions) is not int or not 1 <= sessions <= profile.max_sessions or (
+        max_batched_tokens is not None and (
+            type(max_batched_tokens) is not int or not 1 <= max_batched_tokens <= context_size
+        )
+    ):
         raise ValueError('Invalid concurrent requests or prefill token limit.')
-    if thinking_effort not in {'auto', 'none', 'low', 'medium', 'xhigh'}:
+    thinking_effort = model.thinking_effort if thinking_effort == 'auto' else thinking_effort
+    if thinking_effort not in {'auto', 'none', 'low', 'medium', 'high', 'xhigh'}:
         raise ValueError('Select a supported thinking effort.')
-    if placement != 'all_vram':
+    if placement not in {'auto', 'all_vram'}:
         raise ValueError('Select an available weight-placement profile.')
     if host_pool_mib is not None and not 0 <= host_pool_mib <= 49152:
         raise ValueError('Invalid per-GPU pinned host-memory budget.')
+    if gpu_memory_mib is not None and (type(gpu_memory_mib) is not int or gpu_memory_mib < 1):
+        raise ValueError('GPU-memory budget must be a positive integer in MiB.')
     if speculation not in {'baseline', model.speculation} or (model.speculation == 'none' and speculation != 'baseline'):
         raise ValueError('The selected model does not include that drafter.')
     depth = 0 if speculation == 'baseline' else (model.draft_tokens if draft_tokens is None else draft_tokens)
@@ -307,8 +326,10 @@ def build_server_launch(*, engine: str, image: str, engine_args: list[str],
     command += ['--model', '/models/model.rad', '--served-model-name',
                 model.id if model.config_format == 'yaml' else model.name, '--host', '0.0.0.0',
                 '--port', str(port), '--tp', str(tensor_parallel),
-                '--max-model-len', str(context_size), '--max-num-seqs', str(sessions),
-                '--max-num-batched-tokens', str(max_batched_tokens), '--kv-cache-dtype', model.kv_cache_dtype,
+                '--max-model-len', str(context_size), '--max-num-seqs', str(sessions)]
+    if max_batched_tokens is not None:
+        command += ['--max-num-batched-tokens', str(max_batched_tokens)]
+    command += ['--kv-cache-dtype', model.kv_cache_dtype,
                 '--tp-wire', 'exact', '--placement', placement,
                 '--ngram-placement', profile.ngram_placement or model.ngram_placement,
                 ]
@@ -330,6 +351,8 @@ def build_server_launch(*, engine: str, image: str, engine_args: list[str],
         command += ['--rope-scaling', rope_scaling]
     if host_pool_mib is not None:
         command += ['--host-pool-mib', str(host_pool_mib)]
+    if gpu_memory_mib is not None:
+        command += ['--gpu-memory-mib', str(gpu_memory_mib)]
     if not vision_enabled:
         command += ['--mm-max-patches', '0']
     if thinking_effort != 'auto':

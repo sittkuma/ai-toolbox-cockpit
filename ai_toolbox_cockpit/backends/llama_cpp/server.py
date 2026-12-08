@@ -35,6 +35,7 @@ from .model_manager import (
     get_local_dspark_models,
     get_local_mtp_models,
     get_local_vision_projectors,
+    get_local_engram_models,
     scan_local_models,
 )
 from .server_runner import build_server_cmd
@@ -85,9 +86,18 @@ class LlamaCppServerPanel(BackendServerPanel):
                 yield SearchableSelect("Search local GGUF models", id="llama-model")
                 yield Button("Scan", id="llama-scan-models")
 
+            with Vertical(id="llama-engram-zone", classes="model-zone"):
+                yield Label("Engram table", classes="zone-title")
+                with Horizontal(classes="inline-row"):
+                    yield Label("Table", id="llama-engram-model-label", classes="inline-label")
+                    yield SearchableSelect("Select a downloaded Engram table", id="llama-engram-model")
+                yield Static("", id="llama-engram-note")
+
             with Vertical(id="llama-mtp-zone", classes="model-zone"):
-                yield Label("MTP speculative decoding", classes="zone-title")
-                yield CockpitCheckbox("Enable MTP", id="llama-mtp-enabled", value=True)
+                yield Label("Speculative decoding", classes="zone-title")
+                with Horizontal(classes="inline-row"):
+                    yield Label("Method", id="llama-mtp-mode-label", classes="inline-label")
+                    yield SearchableSelect("Select speculative decoding method", id="llama-mtp-mode")
                 with Horizontal(id="llama-mtp-model-row", classes="inline-row"):
                     yield Label("MTP model", id="llama-mtp-model-label", classes="inline-label")
                     yield SearchableSelect("Select downloaded external MTP model", id="llama-mtp-model")
@@ -365,43 +375,56 @@ class LlamaCppServerPanel(BackendServerPanel):
 
     def refresh_model_inventory(self) -> None:
         self.refresh_models()
-        self._refresh_mtp_model_options(self._effective_mtp_config())
+        self._refresh_mtp_model_options(self._effective_mtp_config(), preserve=True)
         self._refresh_toolbox_guidance()
 
     @on(Button.Pressed, "#llama-scan-models")
     def scan_pressed(self) -> None:
         self.refresh_models()
-        self._refresh_mtp_model_options(self._effective_mtp_config())
+        self._refresh_mtp_model_options(self._effective_mtp_config(), preserve=True)
         self._refresh_toolbox_guidance()
         self.notify("Local GGUF directory scanned.")
 
     def _refresh_mtp_controls(self, mtp: dict | None) -> None:
         mtp_zone = self.query_one("#llama-mtp-zone", Vertical)
         mtp_zone.styles.display = "block" if mtp else "none"
-        if mtp:
-            self.query_one("#llama-mtp-enabled", Checkbox).value = True
+        mode = self.query_one("#llama-mtp-mode", SearchableSelect)
+        control_key = (self._selected_model_path, mtp)
+        preserve = getattr(self, "_mtp_control_key", None) == control_key
+        previous = mode.value
+        self._mtp_control_key = control_key
+        mode.set_options([("Disabled", "baseline"), ("MTP", "mtp")])
+        saved = get_backend_settings("llama_cpp")
+        saved = saved if saved.get("model_path") == self._selected_model_path else {}
+        if mtp and preserve:
+            mode.value = previous
+        elif mtp:
+            mode.value = saved.get("mtp_mode") if saved.get("mtp_mode") in {"baseline", "mtp"} else "mtp"
             self.query_one("#llama-mtp-draft", Input).value = str(
-                mtp.get("default_draft_n", 2)
+                saved.get("mtp_draft_tokens", mtp.get("default_draft_n", 2))
             )
             self.query_one("#llama-mtp-np", Input).value = str(
-                mtp.get("default_np", 1)
+                saved.get("mtp_concurrent_requests", mtp.get("default_np", 1))
             )
         else:
-            self.query_one("#llama-mtp-enabled", Checkbox).value = False
-        self._refresh_mtp_model_options(mtp)
+            mode.value = "baseline"
+        self._refresh_mtp_model_options(mtp, preserve=preserve or "mtp_mode" in saved)
 
-    def _refresh_mtp_model_options(self, mtp: dict | None) -> None:
+    def _refresh_mtp_model_options(self, mtp: dict | None, *, preserve: bool = False) -> None:
         mtp_model_row = self.query_one("#llama-mtp-model-row", Horizontal)
         mtp_select = self.query_one("#llama-mtp-model", SearchableSelect)
+        previous = mtp_select.value
         external_mtp_filenames = list(mtp.get("draft_models", [])) if mtp else []
         mtp_model_row.styles.display = "block" if external_mtp_filenames else "none"
         if external_mtp_filenames:
             matches = get_local_mtp_models(
                 external_mtp_filenames, str(mtp.get("sidecar_repo", ""))
             )
-            self.query_one("#llama-mtp-enabled", Checkbox).value = bool(matches)
+            if not preserve:
+                self.query_one("#llama-mtp-mode", SearchableSelect).value = "mtp" if matches else "baseline"
             mtp_select.set_options([(item.name, str(item)) for item in matches])
-            mtp_select.value = str(matches[0]) if matches else ""
+            paths = {str(item) for item in matches}
+            mtp_select.value = previous if preserve and previous in paths else (str(matches[0]) if matches else "")
             self.query_one("#llama-mtp-note", Static).update(
                 (
                     f"Using sidecar from {mtp['sidecar_repo']}."
@@ -420,6 +443,25 @@ class LlamaCppServerPanel(BackendServerPanel):
             mtp_select.value = ""
             self.query_one("#llama-mtp-note", Static).update("")
 
+    def _refresh_engram_controls(self, config: dict | None, path: str, *, preserve: bool = False) -> None:
+        engram = (config or {}).get("engram")
+        self.query_one("#llama-engram-zone", Vertical).display = bool(engram)
+        select = self.query_one("#llama-engram-model", SearchableSelect)
+        previous = select.value
+        matches = get_local_engram_models(path, engram["patterns"]) if engram else []
+        if engram and engram.get("size_bytes"):
+            matches = [file for file in matches if file.stat().st_size == engram["size_bytes"]]
+        required = bool(engram and engram.get("required"))
+        select.set_options(([] if required else [("Included table", "")]) + [(file.name, str(file)) for file in matches])
+        saved = get_backend_settings("llama_cpp")
+        saved = saved if saved.get("model_path") == path else {}
+        preferred = previous if preserve else saved.get("engram_model_path")
+        values = {str(file) for file in matches} | (set() if required else {""})
+        select.value = preferred if preferred in values else (str(matches[0]) if required and matches else "")
+        self.query_one("#llama-engram-note", Static).update(
+            "Download the matching Engram table from Models." if required and not matches else ""
+        )
+
     def _refresh_projector_controls(self, config: dict | None, path: str, *, preserve: bool = False) -> None:
         self.query_one("#llama-projector-title", Label).update(
             "Multimodal projector (optional)" if config and config.get("server_mode") == "embedding" else "Vision projector (optional)"
@@ -431,13 +473,29 @@ class LlamaCppServerPanel(BackendServerPanel):
         projector_zone.styles.display = "block" if projector else "none"
         if projector:
             matches = get_local_vision_projectors(path, projector["patterns"])
+            if projector.get("size_bytes"):
+                matches = [item for item in matches if item.stat().st_size == projector["size_bytes"]]
+            key = (path, projector)
+            same_model = getattr(self, "_projector_control_key", None) == key
+            saved = get_backend_settings("llama_cpp")
+            choices = {"", *(str(item) for item in matches)}
+            if same_model and previous in choices and (previous or getattr(self, "_projector_available", False)):
+                choice = previous
+            elif saved.get("model_path") == path and isinstance(saved.get("vision_projector_path"), str):
+                choice = saved["vision_projector_path"] if saved["vision_projector_path"] in choices else ""
+            else:
+                choice = str(matches[0]) if matches and projector.get("default") else ""
+            self._projector_control_key = key
+            self._projector_available = bool(matches)
             projector_select.set_options([("None (text only)", "")] + [(item.name, str(item)) for item in matches])
-            projector_select.value = previous if preserve and previous in {str(item) for item in matches} else ""
+            projector_select.value = choice
             self.query_one("#llama-projector-note", Static).update(
                 "Select a projector to add --mmproj." if matches else "No matching projector is downloaded beside this model."
             )
 
         else:
+            self._projector_control_key = None
+            self._projector_available = False
             projector_select.set_options([])
             projector_select.value = ""
 
@@ -475,8 +533,11 @@ class LlamaCppServerPanel(BackendServerPanel):
     def model_changed(self, event: SearchableSelect.Changed) -> None:
         path = str(event.value or "")
         config = get_model_config(path)
-        if path and path == self._selected_model_path and get_dspark_config(config):
+        if path and path == self._selected_model_path:
+            self._current_model_config = config
+            self._refresh_mtp_model_options(self._effective_mtp_config(config), preserve=True)
             self._refresh_dspark_controls(config, preserve=True)
+            self._refresh_engram_controls(config, path, preserve=True)
             self._refresh_projector_controls(config, path, preserve=True)
             self._rebuild_extra_args()
             return
@@ -494,6 +555,7 @@ class LlamaCppServerPanel(BackendServerPanel):
         self._refresh_dspark_controls(config)
 
         self._refresh_projector_controls(config, path)
+        self._refresh_engram_controls(config, path)
 
         profiles = get_inference_profiles(config)
         profile_zone = self.query_one("#llama-profile-zone", Vertical)
@@ -532,8 +594,11 @@ class LlamaCppServerPanel(BackendServerPanel):
         )
         if reset_mtp_defaults:
             self._refresh_mtp_controls(self._effective_mtp_config())
-        self.refresh_allocation_profiles()
-        self._apply_toolbox_defaults()
+        launch_key = (model_path, toolbox_id, self.query_one("#llama-launch-profile", SearchableSelect).value)
+        if getattr(self, "_active_launch_key", None) != launch_key:
+            self.refresh_allocation_profiles()
+            self._apply_toolbox_defaults()
+        self._active_launch_key = launch_key
         self._rebuild_extra_args()
         self._refresh_toolbox_guidance()
 
@@ -622,7 +687,7 @@ class LlamaCppServerPanel(BackendServerPanel):
                 return "dspark-vulkan-kv-q4"
             return "dspark"
         mtp = self._effective_mtp_config()
-        if mtp and self.query_one("#llama-mtp-enabled", Checkbox).value:
+        if mtp and (self.query_one("#llama-mtp-mode", SearchableSelect).value == "mtp"):
             draft = self.query_one("#llama-mtp-draft", Input).value.strip()
             return f"mtp-{draft}" if draft else "mtp"
         return "baseline"
@@ -660,7 +725,7 @@ class LlamaCppServerPanel(BackendServerPanel):
             self.query_one(control_id, Input).value = str(value) if value is not None else ""
 
     @on(SearchableSelect.Changed, "#llama-profile")
-    @on(Checkbox.Changed, "#llama-mtp-enabled")
+    @on(SearchableSelect.Changed, "#llama-mtp-mode")
     @on(Input.Changed, "#llama-mtp-draft")
     @on(Input.Changed, "#llama-mtp-np")
     @on(SearchableSelect.Changed, "#llama-dspark-mode")
@@ -701,7 +766,7 @@ class LlamaCppServerPanel(BackendServerPanel):
         elif profile_name == "Custom":
             return
         mtp = self._effective_mtp_config(config)
-        if mtp and self.query_one("#llama-mtp-enabled", Checkbox).value:
+        if mtp and (self.query_one("#llama-mtp-mode", SearchableSelect).value == "mtp"):
             draft = self.query_one("#llama-mtp-draft", Input).value or "2"
             sequences = self.query_one("#llama-mtp-np", Input).value or "1"
             args += f" {get_mtp_server_args(mtp, draft, sequences)}"
@@ -762,6 +827,7 @@ class LlamaCppServerPanel(BackendServerPanel):
                 self.notify("The selected model is not compatible with that image.", severity="error")
                 return
         projector = self.query_one("#llama-projector", SearchableSelect).value
+        engram = self.query_one("#llama-engram-model", SearchableSelect).value
         if projector and not os.path.isfile(projector):
             self.notify("The selected vision projector is no longer available.", severity="error")
             return
@@ -777,7 +843,7 @@ class LlamaCppServerPanel(BackendServerPanel):
         if (
             mtp
             and mtp.get("draft_models")
-            and self.query_one("#llama-mtp-enabled", Checkbox).value
+            and (self.query_one("#llama-mtp-mode", SearchableSelect).value == "mtp")
         ):
             mtp_draft_model = self.query_one("#llama-mtp-model", SearchableSelect).value
             if not mtp_draft_model or not os.path.isfile(mtp_draft_model):
@@ -817,6 +883,7 @@ class LlamaCppServerPanel(BackendServerPanel):
                 vision_projector_path=projector,
                 draft_model_path=draft_model,
                 mtp_draft_model_path=mtp_draft_model,
+                engram_model_path=engram,
                 batch_size=optional_values["batch_size"],
                 ubatch_size=optional_values["ubatch_size"],
                 parallel_sequences=optional_values["parallel_sequences"],
@@ -849,6 +916,11 @@ class LlamaCppServerPanel(BackendServerPanel):
         save_backend_settings("llama_cpp", {
             "model_path": self.query_one("#llama-model", SearchableSelect).value,
             "context": self.query_one("#llama-context", Input).value,
+            "mtp_mode": self.query_one("#llama-mtp-mode", SearchableSelect).value,
+            "mtp_draft_tokens": self.query_one("#llama-mtp-draft", Input).value,
+            "mtp_concurrent_requests": self.query_one("#llama-mtp-np", Input).value,
+            "engram_model_path": self.query_one("#llama-engram-model", SearchableSelect).value,
+            "vision_projector_path": self.query_one("#llama-projector", SearchableSelect).value if getattr(self, "_projector_available", False) else None,
             "dspark_mode": self.query_one("#llama-dspark-mode", SearchableSelect).value,
             "draft_tokens": self.query_one("#llama-dspark-draft", Input).value,
             "draft_gpu_layers": self.query_one("#llama-dspark-ngl", Input).value,

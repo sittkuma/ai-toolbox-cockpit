@@ -165,6 +165,8 @@ The model owner publishes a 32K context for both. The profiles set `max-num-batc
 
 [StillDeadcode's Qwen4-35B-A3B IQ8R + DFlash2 container](https://huggingface.co/StillDeadcode/qwen4-35b-a3b-iq8r-rtn/blob/7e3f4bfd8a54687af4be6066ee30508b51b7e84b/README.md) holds the 256-expert MoE with every trunk linear and routed expert as rotated int8, the RadixArk DFlash2 drafter, the bf16 vision tower and the 19.07 GiB PLE n-gram table. It needs Radiance 2.5.0 or later; select the **Radiance 2.5.0** toolbox. Radiance's [Qwen4-35B notes](https://codeberg.org/StillDeadcode/radiance/src/tag/v2.5.0/docs/QWEN4-35B.md) link this container as the pre-built data-free IQ8R export.
 
+In Models and Server Mode this entry is **Qwen4-35B-A3B IQ8R-RTN · R9700 low host RAM**. It shares the downloaded file and folder with **Qwen4-35B-A3B IQ8R-RTN · R9700**, which runs on the ROCm 10.1 toolbox with one-, two- and four-GPU profiles at native 1M context; download the file once for both.
+
 | Profile | Context tokens | Concurrent requests | Placement |
 | --- | ---: | ---: | --- |
 | 2 R9700 GPUs · 512K · low host RAM | 524,288 | 2 by default; up to 16 | Weights, drafter, embeddings, vision tower and i8 KV cache in GPU memory; n-gram table read from disk; 32 checkpoint slots |
