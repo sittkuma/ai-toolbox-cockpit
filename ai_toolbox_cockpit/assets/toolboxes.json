@@ -554,6 +554,52 @@
         "interactive": "supported",
         "server": "supported",
         "models": "supported"
+      },
+      "backend_config": {
+        "launch_profiles": {
+          "strix-llama-qwen4-q4xl-q8-engram": {
+            "name": "Qwen4-35B-A3B \u00b7 UD-Q4_K_XL + Q8_0 Engram",
+            "recommended_use": {
+              "platform_id": "strix-halo",
+              "model_id": "llama-unsloth-qwen4-35b-a3b-q4xl-q8-engram",
+              "model_filename_pattern": "Qwen4-35B-A3B-UD-Q4_K_XL-*-of-*.gguf",
+              "model_display_name": "Qwen4-35B-A3B UD-Q4_K_XL + Q8_0 Engram",
+              "message": "Qwen4 text inference with embedded MTP and a Q8_0 Engram table.",
+              "documentation_url": "https://unsloth.ai/docs/models/qwen4#mix-n-match-the-engram/",
+              "server_defaults": {
+                "context_size": 68096,
+                "batch_size": 2048,
+                "ubatch_size": 2048,
+                "parallel_sequences": 1,
+                "gpu_layers": null,
+                "kv_cache_type": "f16",
+                "flash_attention": true,
+                "load_mode": "mmap"
+              }
+            }
+          },
+          "strix-llama-qwen4-q8xl-q8-engram": {
+            "name": "Qwen4-35B-A3B \u00b7 UD-Q8_K_XL + Q8_0 Engram",
+            "recommended_use": {
+              "platform_id": "strix-halo",
+              "model_id": "llama-unsloth-qwen4-35b-a3b-q8xl-q8-engram",
+              "model_filename_pattern": "Qwen4-35B-A3B-UD-Q8_K_XL-*-of-*.gguf",
+              "model_display_name": "Qwen4-35B-A3B UD-Q8_K_XL + Q8_0 Engram",
+              "message": "Qwen4 text inference with embedded MTP and a Q8_0 Engram table.",
+              "documentation_url": "https://unsloth.ai/docs/models/qwen4#mix-n-match-the-engram/",
+              "server_defaults": {
+                "context_size": 68096,
+                "batch_size": 2048,
+                "ubatch_size": 2048,
+                "parallel_sequences": 1,
+                "gpu_layers": null,
+                "kv_cache_type": "f16",
+                "flash_attention": true,
+                "load_mode": "mmap"
+              }
+            }
+          }
+        }
       }
     },
     {
@@ -574,9 +620,9 @@
         "models": "experimental"
       },
       "backend_config": {
-        "source_revision": "00fd89c51e8882d4f2a086b1f32ff7bc021bd75a",
-        "source_pr": "https://github.com/kyuz0/amd-strix-halo-toolboxes/pull/147",
-        "published_digest": "sha256:22c520cef057123731199c33151a82e742c59f768346a8e4c4a06f6a3434d15d"
+        "source_revision": "1fefd8ff65c9b5cccda7d1cc3b1727c020a13aaf",
+        "source_pr": "https://github.com/gufo-org/gufo/pull/1527",
+        "published_digest": "sha256:9d65ed7fbefc14ff123940f888058835bcadbe496bf6b46d1e2968e1cca4a22c"
       }
     },
     {
@@ -1866,7 +1912,7 @@
       "image": "docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1",
       "channel": "experimental",
       "maturity": "experimental",
-      "description": "Radiance 2.1.0, ROCm 10.1 and stock compiler for R9700. Qwen3.8-Flash-Next IQR-V4 with MTP on four GPUs; Qwen3.8-27B IQ8R with DFlash2 and MiniCPM5-2B IQ8R with DSpark on two GPUs.",
+      "description": "Radiance 2.6 and ROCm 10.1 for Qwen4 IQ8R on one, two or four R9700 GPUs, with DFlash2 and native 1M context.",
       "runtime_profile": "amd-rocm",
       "toolbox_compatible": true,
       "features": {
@@ -1889,6 +1935,24 @@
       "toolbox_compatible": false,
       "features": {
         "interactive": "unavailable",
+        "models": "experimental",
+        "server": "experimental"
+      }
+    },
+    {
+      "id": "strix-halo-radiance-rocm-10-1",
+      "backend": "radiance",
+      "name": "Radiance",
+      "container_name": "radiance-gfx1151-rocm-10.1",
+      "group": "Dev/Experimental Toolboxes",
+      "image": "docker.io/kyuz0/amd-strix-halo-toolboxes:radiance-rocm-10.1",
+      "channel": "experimental",
+      "maturity": "experimental",
+      "description": "Radiance 2.6 and ROCm 10.1 for Qwen4 IQ8R with DFlash2 and native 1M context on 128 GB Strix Halo.",
+      "runtime_profile": "amd-rocm",
+      "toolbox_compatible": true,
+      "features": {
+        "interactive": "supported",
         "models": "experimental",
         "server": "experimental"
       }
@@ -2274,6 +2338,75 @@
         "models": "experimental",
         "server": "experimental"
       }
+    },
+    {
+      "id": "strix-halo-loom-rocm-10-0",
+      "backend": "loom",
+      "name": "loom-rocm-10.0",
+      "container_name": "loom-rocm-10.0",
+      "group": "Dev/Experimental Toolboxes",
+      "image": "docker.io/kyuz0/amd-strix-halo-toolboxes:rocm-10.0-loom",
+      "channel": "experimental",
+      "maturity": "experimental",
+      "description": "Standalone Loom with Inkling 2 Mini Q4 XL and DSpark on Strix Halo",
+      "runtime_profile": "amd-rocm",
+      "supports_load_mode": false,
+      "features": {
+        "interactive": "experimental",
+        "server": "experimental",
+        "models": "supported"
+      }
+    },
+    {
+      "id": "strix-vllm-amd-usb4",
+      "backend": "vllm",
+      "name": "vLLM-AMD USB4",
+      "container_name": "vllm-amd-usb4",
+      "group": "Dev/Experimental Toolboxes",
+      "image": "docker.io/kyuz0/vllm-therock-gfx1151@sha256:90b5c4ed68fc3bbc1404817d6530a0fbba96d8369a6774b48aa742a29d0eaaec",
+      "channel": "experimental",
+      "maturity": "experimental",
+      "description": "Two-node gfx1151 inference over two USB4 cables.",
+      "runtime_profile": "amd-rocm-keep-groups",
+      "features": {
+        "interactive": "unavailable",
+        "server": "experimental",
+        "models": "experimental"
+      },
+      "backend_config": {
+        "checkpoint_preparation": "vllm-amd-deepseek-native",
+        "engine_selector": {
+          "id": "vllm-amd",
+          "label": "vLLM-AMD USB4"
+        },
+        "supported_model_ids": [
+          "vllm-amd-deepseek41-flash1017-native",
+          "vllm-amd-glm53-reap25-mlx4",
+          "vllm-amd-qwen38-flash-next-fp8",
+          "vllm-amd-glm53-flash-nvfp4"
+        ]
+      },
+      "toolbox_compatible": false
+    },
+    {
+      "id": "strix-halo-engine-lab-rocm-10-1",
+      "backend": "strix",
+      "name": "Strix Halo Engine Lab \u00b7 ROCm 10.1",
+      "container_name": "strix-halo-engine-lab-rocm-10.1",
+      "group": "Dev/Experimental Toolboxes",
+      "image": "docker.io/kyuz0/amd-strix-halo-toolboxes@sha256:c1940034b13982827e4b19dfe5baf9b4478155d3270bcf2e8fc64852ea45ae9d",
+      "channel": "experimental",
+      "maturity": "experimental",
+      "description": "Native gfx1151 serving for DeepSeek V4.1 Flash 1017 over USB4 and Qwen3.8 Flash Next.",
+      "runtime_profile": "amd-rocm",
+      "features": {
+        "interactive": "experimental",
+        "server": "experimental",
+        "models": "experimental"
+      },
+      "backend_config": {
+        "local_image": false
+      }
     }
   ],
   "platforms": [
@@ -2299,7 +2432,11 @@
         "strix-comfyui-latest",
         "strix-comfyui-dev",
         "strix-halo-halogen-flash",
-        "strix-halo-maya-rocm-10-0"
+        "strix-halo-maya-rocm-10-0",
+        "strix-halo-loom-rocm-10-0",
+        "strix-halo-radiance-rocm-10-1",
+        "strix-vllm-amd-usb4",
+        "strix-halo-engine-lab-rocm-10-1"
       ],
       "defaults": {
         "llama_cpp": "strix-halo-llama-rocm-10-0",
@@ -2308,7 +2445,10 @@
         "vllm": "strix-vllm-latest",
         "comfyui": "strix-comfyui-latest",
         "halogen": "strix-halo-halogen-flash",
-        "maya": "strix-halo-maya-rocm-10-0"
+        "maya": "strix-halo-maya-rocm-10-0",
+        "loom": "strix-halo-loom-rocm-10-0",
+        "radiance": "strix-halo-radiance-rocm-10-1",
+        "strix": "strix-halo-engine-lab-rocm-10-1"
       }
     },
     {

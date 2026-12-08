@@ -1,6 +1,7 @@
 import os
+from fnmatch import fnmatchcase
 from pathlib import Path
-from .model_manager import resolve_model_path
+from .model_manager import resolve_model_path, resolve_model_shards
 from ai_toolbox_cockpit.runtime.engines import adapt_nvidia_runtime_args
 from ai_toolbox_cockpit.runtime.rdma import container_rdma_args
 from ai_toolbox_cockpit.runtime.toolboxes import (
@@ -20,7 +21,7 @@ def get_server_rdma_args(
         return []
     return container_rdma_args(engine, rdma_path)
 
-def build_server_cmd(engine: str, image: str, model_path: str, context_size: int, use_fa: bool, use_no_mmap: bool, custom_args: str, host: str = "localhost", port: str = "8080", ngl: int | None = None, hip_devices: str = "", platform_id: str = "", engine_args: list[str] = None, kv_cache_type: str = "", supports_load_mode: bool = False, api_key: str = "", vision_projector_path: str = "", draft_model_path: str = "", mtp_draft_model_path: str = "", batch_size: int | None = None, ubatch_size: int | None = None, parallel_sequences: int | None = None, load_mode: str = "", runtime_profile: str = "") -> list[str]:
+def build_server_cmd(engine: str, image: str, model_path: str, context_size: int, use_fa: bool, use_no_mmap: bool, custom_args: str, host: str = "localhost", port: str = "8080", ngl: int | None = None, hip_devices: str = "", platform_id: str = "", engine_args: list[str] = None, kv_cache_type: str = "", supports_load_mode: bool = False, api_key: str = "", vision_projector_path: str = "", draft_model_path: str = "", mtp_draft_model_path: str = "", batch_size: int | None = None, ubatch_size: int | None = None, parallel_sequences: int | None = None, load_mode: str = "", runtime_profile: str = "", engram_model_path: str = "") -> list[str]:
     from .model_manager import get_models_dir
     from .config import get_model_config
     config = get_model_config(model_path) or {}
@@ -36,6 +37,37 @@ def build_server_cmd(engine: str, image: str, model_path: str, context_size: int
         if any(arg.split("=", 1)[0] in {"--embedding", "--embeddings", "--pooling", "--jinja", "--spec-type"} for arg in extra):
             raise ValueError("Embedding mode manages embedding/pooling flags; remove chat or speculative flags from Extra args.")
     models_dir = str(get_models_dir())
+    engram = config.get("engram") or {}
+    if engram.get("required") and not engram_model_path:
+        raise ValueError("Select a downloaded Engram table for this model.")
+    engram_file = Path(engram_model_path).expanduser() if engram_model_path else None
+    if engram_file is not None:
+        if not engram_file.is_file():
+            raise ValueError("The selected Engram table is no longer available.")
+        patterns = engram.get("patterns", [])
+        if patterns and not any(fnmatchcase(engram_file.name, pattern) for pattern in patterns):
+            raise ValueError("Select the matching Engram table for this model.")
+        expected_size = engram.get("size_bytes")
+        if expected_size and engram_file.stat().st_size != expected_size:
+            raise ValueError("Download the matching Engram table from Models; the selected file has the wrong size.")
+    replaceable = tuple(engram.get("replaceable_last_shards", ())) if engram_file else ()
+    shards = resolve_model_shards(model_path, replaceable)
+    actual_file = str(shards[0])
+    models_root = Path(models_dir).resolve()
+    additional_mounts: list[str] = []
+    if any(shard.is_symlink() or not shard.resolve().is_relative_to(models_root) for shard in shards):
+        # Preserve the numbered sibling names while exposing only the selected
+        # files. External symlinks do not require mounting their parent folders.
+        for shard in shards:
+            inside = f"/run/cockpit/model-shards/{shard.name}"
+            additional_mounts.extend(["-v", f"{shard.resolve()}:{inside}:ro"])
+        inner_model_path = f"/run/cockpit/model-shards/{shards[0].name}"
+    else:
+        inner_model_path = f"/models/{shards[0].resolve().relative_to(models_root).as_posix()}"
+    inner_engram_path = ""
+    if engram_file is not None:
+        inner_engram_path = f"/run/cockpit/engram/{engram_file.name}"
+        additional_mounts.extend(["-v", f"{engram_file.resolve()}:{inner_engram_path}:ro"])
     
     if engine_args is None:
         # fallback based on image/platform_id
@@ -110,20 +142,16 @@ def build_server_cmd(engine: str, image: str, model_path: str, context_size: int
         "-e", "XDG_CACHE_HOME=/tmp",
         "-v", f"{models_dir}:/models:ro",
         "-p", port_mapping,
+        *additional_mounts,
         image
     ])
     
-    # Resolve first file if sharded
-    actual_file = resolve_model_path(model_path)
-    
-    # Calculate the inner path based on relative position
-    rel_path = os.path.relpath(actual_file, models_dir)
-    inner_model_path = f"/models/{rel_path}"
-
     cmd.extend([
         "llama-server",
         "-m", inner_model_path,
     ])
+    if inner_engram_path:
+        cmd.extend(["--ple", inner_engram_path])
 
     if draft_model_path:
         draft_file = Path(resolve_model_path(draft_model_path)).resolve()
@@ -156,12 +184,25 @@ def build_server_cmd(engine: str, image: str, model_path: str, context_size: int
 
     if vision_projector_path:
         projector_file = Path(resolve_model_path(vision_projector_path)).resolve()
+        if not projector_file.is_file():
+            raise ValueError("Vision projector must be an existing regular file.")
+        projector_config = config.get("vision_projector") or {}
+        patterns = projector_config.get("patterns", ())
+        if patterns and not any(fnmatchcase(name, pattern) for name in (Path(vision_projector_path).name, projector_file.name) for pattern in patterns):
+            raise ValueError("Select the matching vision projector for this model.")
+        expected_size = projector_config.get("size_bytes")
+        if expected_size and projector_file.stat().st_size != expected_size:
+            raise ValueError("Download the matching vision projector; the selected file has the wrong size.")
         models_root = Path(models_dir).resolve()
         try:
             projector_rel_path = projector_file.relative_to(models_root)
-        except ValueError as error:
-            raise ValueError("Vision projector must be inside the models directory") from error
-        cmd.extend(["--mmproj", f"/models/{projector_rel_path}"])
+        except ValueError:
+            inner_projector = f"/run/cockpit/projector/{projector_file.name}"
+            image_index = cmd.index(image)
+            cmd[image_index:image_index] = ["-v", f"{projector_file}:{inner_projector}:ro"]
+        else:
+            inner_projector = f"/models/{projector_rel_path}"
+        cmd.extend(["--mmproj", inner_projector])
     
     if supports_load_mode:
         selected_load_mode = load_mode or ("none" if use_no_mmap else "mmap")

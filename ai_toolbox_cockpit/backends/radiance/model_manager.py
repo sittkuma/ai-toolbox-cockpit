@@ -42,10 +42,13 @@ class RadianceServingProfile:
     embedding_placement: str | None = None
     host_headroom_mib: int | None = None
     prefix_cache_mib: int | None = None
+    placement: str = 'all_vram'
+    host_pool_mib: int | None = None
+    gpu_memory_mib: int | None = None
+    max_batched_tokens: int | None = 2048
     gpu_headroom_mib: int | None = None
     load_timeout_s: int | None = None
     vision_tower_placement: str | None = None
-    max_batched_tokens: int | None = None
 
     @classmethod
     def from_entry(cls, entry: dict) -> 'RadianceServingProfile':
@@ -86,14 +89,22 @@ class RadianceServingProfile:
                 raise ValueError(f'Invalid Radiance {field}.')
         if profile.load_timeout_s is not None and (type(profile.load_timeout_s) is not int or profile.load_timeout_s < 1):
             raise ValueError('Invalid Radiance load timeout.')
-        if profile.max_batched_tokens is not None and (type(profile.max_batched_tokens) is not int or profile.max_batched_tokens < 1):
-            raise ValueError('Invalid Radiance prefill token limit.')
         if profile.prefill_interleave is not None and (
             not isinstance(profile.prefill_interleave, str)
             or not re.fullmatch(r'(?:auto:)?[0-9]+', profile.prefill_interleave)
         ):
             raise ValueError('Invalid Radiance prefill interleave.')
         validate_rope_scaling(profile.rope_scaling)
+        if profile.placement not in {'auto', 'all_vram'}:
+            raise ValueError('Invalid Radiance weight placement.')
+        if profile.host_pool_mib is not None and (
+            type(profile.host_pool_mib) is not int or not 0 <= profile.host_pool_mib <= 49152
+        ):
+            raise ValueError('Invalid per-GPU pinned host-memory budget.')
+        for field in ('gpu_memory_mib', 'max_batched_tokens'):
+            value = getattr(profile, field)
+            if value is not None and (type(value) is not int or value < 1):
+                raise ValueError(f'Invalid Radiance {field}.')
         return profile
 
 
@@ -119,6 +130,8 @@ class RadianceModel:
     toolbox_ids: tuple[str, ...] = ()
     config_format: str = 'cli'
     kv_cache_dtype: str = 'fp8'
+    platforms: tuple[str, ...] = ('r9700',)
+    thinking_effort: str = 'auto'
     served_model_name: str | None = None
     task: str = 'chat'
     files: tuple[tuple[str, int], ...] = ()
@@ -177,6 +190,12 @@ class RadianceModel:
         ) or len(set(toolbox_ids)) != len(toolbox_ids):
             raise ValueError('Invalid compatible Radiance toolbox IDs.')
         values['toolbox_ids'] = tuple(toolbox_ids)
+        platforms = values.get('platforms', ('r9700',))
+        if not isinstance(platforms, (list, tuple)) or not platforms or any(
+            not isinstance(item, str) or item not in {'r9700', 'strix-halo'} for item in platforms
+        ) or len(set(platforms)) != len(platforms):
+            raise ValueError('Invalid compatible Radiance platforms.')
+        values['platforms'] = tuple(platforms)
         model = cls(**values)
         if not re.fullmatch(r'[0-9a-f]{40}', model.revision):
             raise ValueError('Radiance models require an immutable repository revision.')
@@ -229,6 +248,8 @@ class RadianceModel:
             raise ValueError('Invalid Radiance served model name.')
         if model.kv_cache_dtype not in {'fp8', 'i8', 'bf16'}:
             raise ValueError('Invalid Radiance KV cache type.')
+        if model.thinking_effort not in {'auto', 'none', 'low', 'medium', 'high', 'xhigh'}:
+            raise ValueError('Invalid Radiance thinking effort.')
         return model
 
 

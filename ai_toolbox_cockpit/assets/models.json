@@ -1142,6 +1142,204 @@
               "description": "Matching Q8_0 DSpark drafter for Inkling 2 Mini. Requires llama.cpp with Inkling DSpark support; tested build b12789."
             }
           ]
+        },
+        {
+          "id": "llama-unsloth-qwen4-35b-a3b-q4xl-q8-engram",
+          "name": "Qwen4-35B-A3B \u2014 UD-Q4_K_XL + Q8_0 Engram",
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+          "recommended_pattern": "UD-Q4_K_XL + Q8_0 Engram",
+          "allowed_patterns": [
+            "UD-Q4_K_XL + Q8_0 Engram"
+          ],
+          "match_filename_patterns": [
+            "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+            "Qwen4-35B-A3B-UD-Q4_K_XL-*-of-*.gguf"
+          ],
+          "description": "Text inference with a Q8_0 Engram table and embedded MTP.",
+          "download_bundles": {
+            "UD-Q4_K_XL + Q8_0 Engram": [
+              {
+                "path": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+                "size_bytes": 24719106144
+              },
+              {
+                "path": "engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file",
+                "size_bytes": 21760487616
+              }
+            ]
+          },
+          "toolbox_defaults": {
+            "strix-halo-llama-rocm-10-0": {
+              "context_size": 68096,
+              "batch_size": 2048,
+              "ubatch_size": 2048,
+              "parallel_sequences": 1,
+              "gpu_layers": null,
+              "kv_cache_type": "f16",
+              "flash_attention": true,
+              "load_mode": "mmap"
+            }
+          },
+          "compatible_toolboxes": [
+            "amd-strix-halo-toolboxes:rocm-10.0"
+          ],
+          "published_context_size": 1048576,
+          "default_inference_profile": "Thinking (Effort: High)",
+          "inference_profiles": {
+            "Thinking (Effort: High)": {
+              "description": "High thinking effort with temperature 1 and top-p 0.95.",
+              "args": "--temp 1 --top-p 0.95 --top-k 20 --min-p 0 --repeat-penalty 1 --presence-penalty 0 --reasoning-effort high --chat-template-kwargs '{\"reasoning_effort\":\"high\",\"preserve_thinking\":true}' --lazy-mode on -ot per_layer_token_embd=CPU --alias Qwen4-35B-A3B"
+            }
+          },
+          "mtp": {
+            "supported": true,
+            "default_draft_n": 2,
+            "default_np": 1
+          },
+          "engram": {
+            "required": true,
+            "patterns": [
+              "Qwen4-35B-A3B-engram-Q8_0.gguf_file"
+            ],
+            "size_bytes": 21760487616,
+            "replaceable_last_shards": [
+              "Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf"
+            ]
+          },
+          "auxiliary_downloads": [
+            {
+              "name": "Q8_0 Engram table",
+              "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+              "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+              "role": "engram",
+              "recommended_filename": "engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file",
+              "recommended_pattern": "engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file",
+              "allowed_patterns": [
+                "engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file"
+              ],
+              "download_bundles": {
+                "engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file": [
+                  {
+                    "path": "engram/Qwen4-35B-A3B-engram-Q8_0.gguf_file",
+                    "size_bytes": 21760487616
+                  }
+                ]
+              },
+              "description": "Q8_0 Engram table for the Qwen4 Q4 XL recipe."
+            },
+            {
+              "name": "BF16 vision projector",
+              "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+              "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+              "role": "vision_projector",
+              "recommended_filename": "mmproj-BF16.gguf",
+              "description": "Qwen4 BF16 image encoder and projector.",
+              "recommended_pattern": "BF16 vision projector",
+              "allowed_patterns": [
+                "BF16 vision projector"
+              ],
+              "download_bundles": {
+                "BF16 vision projector": [
+                  {
+                    "path": "mmproj-BF16.gguf",
+                    "size_bytes": 902822144
+                  }
+                ]
+              }
+            }
+          ],
+          "vision_projector": {
+            "patterns": [
+              "mmproj-BF16.gguf"
+            ],
+            "size_bytes": 902822144,
+            "default": true
+          }
+        },
+        {
+          "id": "llama-unsloth-qwen4-35b-a3b-q8xl-q8-engram",
+          "name": "Qwen4-35B-A3B \u2014 UD-Q8_K_XL + Q8_0 Engram",
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+          "recommended_pattern": "UD-Q8_K_XL + Q8_0 Engram",
+          "allowed_patterns": [
+            "UD-Q8_K_XL + Q8_0 Engram"
+          ],
+          "match_filename_patterns": [
+            "Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+            "Qwen4-35B-A3B-UD-Q8_K_XL-*-of-*.gguf"
+          ],
+          "description": "Text and image inference with a Q8_0 Engram table and embedded MTP.",
+          "download_bundles": {
+            "UD-Q8_K_XL + Q8_0 Engram": [
+              {
+                "path": "UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+                "size_bytes": 40530169952
+              },
+              {
+                "path": "UD-Q8_K_XL/Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf",
+                "size_bytes": 21760487616
+              }
+            ]
+          },
+          "toolbox_defaults": {
+            "strix-halo-llama-rocm-10-0": {
+              "context_size": 68096,
+              "batch_size": 2048,
+              "ubatch_size": 2048,
+              "parallel_sequences": 1,
+              "gpu_layers": null,
+              "kv_cache_type": "f16",
+              "flash_attention": true,
+              "load_mode": "mmap"
+            }
+          },
+          "compatible_toolboxes": [
+            "amd-strix-halo-toolboxes:rocm-10.0"
+          ],
+          "published_context_size": 1048576,
+          "default_inference_profile": "Thinking (Effort: High)",
+          "inference_profiles": {
+            "Thinking (Effort: High)": {
+              "description": "High thinking effort with temperature 1 and top-p 0.95.",
+              "args": "--temp 1 --top-p 0.95 --top-k 20 --min-p 0 --repeat-penalty 1 --presence-penalty 0 --reasoning-effort high --chat-template-kwargs '{\"reasoning_effort\":\"high\",\"preserve_thinking\":true}' --lazy-mode on -ot per_layer_token_embd=CPU --alias Qwen4-35B-A3B"
+            }
+          },
+          "mtp": {
+            "supported": true,
+            "default_draft_n": 2,
+            "default_np": 1
+          },
+          "vision_projector": {
+            "patterns": [
+              "mmproj-BF16.gguf"
+            ],
+            "size_bytes": 902822144,
+            "default": true
+          },
+          "auxiliary_downloads": [
+            {
+              "name": "BF16 vision projector",
+              "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+              "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+              "role": "vision_projector",
+              "recommended_filename": "mmproj-BF16.gguf",
+              "description": "Qwen4 BF16 image encoder and projector.",
+              "recommended_pattern": "BF16 vision projector",
+              "allowed_patterns": [
+                "BF16 vision projector"
+              ],
+              "download_bundles": {
+                "BF16 vision projector": [
+                  {
+                    "path": "mmproj-BF16.gguf",
+                    "size_bytes": 902822144
+                  }
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -2860,6 +3058,1150 @@
               }
             ]
           }
+        },
+        {
+          "id": "vllm-amd-deepseek41-flash1017-native",
+          "name": "DeepSeek V4.1 Flash 1017 MXFP4/MXFP8",
+          "repo": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "revision": "08c8657f02291e11b6f6b63e0e16014f8e748518",
+          "requires_local_model": true,
+          "requires_preparation": true,
+          "preparation": "vllm-amd-deepseek-native",
+          "local_directory": "~/models/vllm-amd/deepseek41-08c8657f/prepared",
+          "toolbox_ids": [
+            "strix-vllm-amd-usb4"
+          ],
+          "trust_remote": true,
+          "valid_tp": [
+            2
+          ],
+          "attention_backend": null,
+          "attention_backend_label": "Native DeepSeek MLA",
+          "ctx": "262144",
+          "default_max_num_seqs": 2,
+          "extra_flags": [],
+          "download": {
+            "directory": "~/models/vllm-amd/deepseek41-08c8657f/source",
+            "files": [
+              {
+                "path": "chat_template.jinja",
+                "size_bytes": 16722
+              },
+              {
+                "path": "config.json",
+                "size_bytes": 3311
+              },
+              {
+                "path": "model-00001-of-00048.safetensors",
+                "size_bytes": 970533624
+              },
+              {
+                "path": "model-00002-of-00048.safetensors",
+                "size_bytes": 1323858272
+              },
+              {
+                "path": "model-00003-of-00048.safetensors",
+                "size_bytes": 7389759032
+              },
+              {
+                "path": "model-00004-of-00048.safetensors",
+                "size_bytes": 7389759032
+              },
+              {
+                "path": "model-00005-of-00048.safetensors",
+                "size_bytes": 7405953784
+              },
+              {
+                "path": "model-00006-of-00048.safetensors",
+                "size_bytes": 7389759032
+              },
+              {
+                "path": "model-00007-of-00048.safetensors",
+                "size_bytes": 7389759032
+              },
+              {
+                "path": "model-00008-of-00048.safetensors",
+                "size_bytes": 7389759032
+              },
+              {
+                "path": "model-00009-of-00048.safetensors",
+                "size_bytes": 7389759032
+              },
+              {
+                "path": "model-00010-of-00048.safetensors",
+                "size_bytes": 7389759032
+              },
+              {
+                "path": "model-00011-of-00048.safetensors",
+                "size_bytes": 7405953784
+              },
+              {
+                "path": "model-00012-of-00048.safetensors",
+                "size_bytes": 7389759032
+              },
+              {
+                "path": "model-00013-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00014-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00015-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00016-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00017-of-00048.safetensors",
+                "size_bytes": 7405956128
+              },
+              {
+                "path": "model-00018-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00019-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00020-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00021-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00022-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00023-of-00048.safetensors",
+                "size_bytes": 7400713088
+              },
+              {
+                "path": "model-00024-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00025-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00026-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00027-of-00048.safetensors",
+                "size_bytes": 7395337384
+              },
+              {
+                "path": "model-00028-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00029-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00030-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00031-of-00048.safetensors",
+                "size_bytes": 7395337384
+              },
+              {
+                "path": "model-00032-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00033-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00034-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00035-of-00048.safetensors",
+                "size_bytes": 7395337384
+              },
+              {
+                "path": "model-00036-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00037-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00038-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00039-of-00048.safetensors",
+                "size_bytes": 7395337384
+              },
+              {
+                "path": "model-00040-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00041-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00042-of-00048.safetensors",
+                "size_bytes": 7389761368
+              },
+              {
+                "path": "model-00043-of-00048.safetensors",
+                "size_bytes": 1323837624
+              },
+              {
+                "path": "model-00044-of-00048.safetensors",
+                "size_bytes": 2652728736
+              },
+              {
+                "path": "model-00045-of-00048.safetensors",
+                "size_bytes": 2573998176
+              },
+              {
+                "path": "model-00046-of-00048.safetensors",
+                "size_bytes": 2706402896
+              },
+              {
+                "path": "model.safetensors.index.json",
+                "size_bytes": 7470294
+              },
+              {
+                "path": "tokenizer.json",
+                "size_bytes": 6367257
+              },
+              {
+                "path": "tokenizer_config.json",
+                "size_bytes": 801
+              }
+            ]
+          }
+        },
+        {
+          "id": "vllm-amd-glm53-reap25-mlx4",
+          "name": "GLM5.3 REAP25 MLX 4-bit",
+          "repo": "pipenetwork/GLM-5.3-REAP25-MLX-4bit",
+          "revision": "7b0dbffaba27d46d7ce8d3b1d83fbeefe98da6a9",
+          "requires_local_model": true,
+          "requires_preparation": true,
+          "preparation": "vllm-amd-deepseek-native",
+          "local_directory": "~/models/vllm-amd/glm53-reap25-7b0dbffa/prepared",
+          "toolbox_ids": [
+            "strix-vllm-amd-usb4"
+          ],
+          "trust_remote": true,
+          "valid_tp": [
+            2
+          ],
+          "attention_backend": "ROCM_AITER_MLA_SPARSE",
+          "attention_backend_label": "Sparse MLA",
+          "ctx": "65536",
+          "default_max_num_seqs": 2,
+          "extra_flags": [],
+          "download": {
+            "directory": "~/models/vllm-amd/glm53-reap25-7b0dbffa/source",
+            "files": [
+              {
+                "path": "chat_template.jinja",
+                "size_bytes": 10465
+              },
+              {
+                "path": "config.json",
+                "size_bytes": 4122
+              },
+              {
+                "path": "generation_config.json",
+                "size_bytes": 194
+              },
+              {
+                "path": "glm_moe_dsa.py",
+                "size_bytes": 26537
+              },
+              {
+                "path": "model-00001.safetensors",
+                "size_bytes": 10009806748
+              },
+              {
+                "path": "model-00002.safetensors",
+                "size_bytes": 11152526080
+              },
+              {
+                "path": "model-00003.safetensors",
+                "size_bytes": 10001368511
+              },
+              {
+                "path": "model-00004.safetensors",
+                "size_bytes": 11140081626
+              },
+              {
+                "path": "model-00005.safetensors",
+                "size_bytes": 11129725572
+              },
+              {
+                "path": "model-00006.safetensors",
+                "size_bytes": 10018200867
+              },
+              {
+                "path": "model-00007.safetensors",
+                "size_bytes": 11098903056
+              },
+              {
+                "path": "model-00008.safetensors",
+                "size_bytes": 11011022333
+              },
+              {
+                "path": "model-00009.safetensors",
+                "size_bytes": 10039389811
+              },
+              {
+                "path": "model-00010.safetensors",
+                "size_bytes": 10825051267
+              },
+              {
+                "path": "model-00011.safetensors",
+                "size_bytes": 10019385483
+              },
+              {
+                "path": "model-00012.safetensors",
+                "size_bytes": 10051731100
+              },
+              {
+                "path": "model-00013.safetensors",
+                "size_bytes": 10917657192
+              },
+              {
+                "path": "model-00014.safetensors",
+                "size_bytes": 10061615027
+              },
+              {
+                "path": "model-00015.safetensors",
+                "size_bytes": 10929078432
+              },
+              {
+                "path": "model-00016.safetensors",
+                "size_bytes": 10073384358
+              },
+              {
+                "path": "model-00017.safetensors",
+                "size_bytes": 10074274208
+              },
+              {
+                "path": "model-00018.safetensors",
+                "size_bytes": 10591111992
+              },
+              {
+                "path": "model-00019.safetensors",
+                "size_bytes": 10058498283
+              },
+              {
+                "path": "model-00020.safetensors",
+                "size_bytes": 10039027924
+              },
+              {
+                "path": "model-00021.safetensors",
+                "size_bytes": 10748186803
+              },
+              {
+                "path": "model-00022.safetensors",
+                "size_bytes": 11138677142
+              },
+              {
+                "path": "model-00023.safetensors",
+                "size_bytes": 10000428661
+              },
+              {
+                "path": "model-00024.safetensors",
+                "size_bytes": 11153555857
+              },
+              {
+                "path": "model-00025.safetensors",
+                "size_bytes": 11045277268
+              },
+              {
+                "path": "model-00026.safetensors",
+                "size_bytes": 10043017685
+              },
+              {
+                "path": "model-00027.safetensors",
+                "size_bytes": 11045453462
+              },
+              {
+                "path": "model-00028.safetensors",
+                "size_bytes": 11029436760
+              },
+              {
+                "path": "model-00029.safetensors",
+                "size_bytes": 11189607849
+              },
+              {
+                "path": "model-00030.safetensors",
+                "size_bytes": 9988143471
+              },
+              {
+                "path": "model.safetensors.index.json",
+                "size_bytes": 268038
+              },
+              {
+                "path": "tokenizer.json",
+                "size_bytes": 20217442
+              },
+              {
+                "path": "tokenizer_config.json",
+                "size_bytes": 761
+              }
+            ]
+          }
+        },
+        {
+          "id": "vllm-amd-glm53-reap25-dspark-bf16",
+          "name": "GLM5.3 REAP25 DSpark drafter (BF16)",
+          "repo": "RedHatAI/GLM-5.3-speculator.dspark",
+          "revision": "2c78becf7a5fd2128fb74284c850dc0ef2ce46ef",
+          "artifact_role": "draft",
+          "toolbox_ids": [
+            "strix-vllm-amd-usb4"
+          ],
+          "valid_tp": [
+            2
+          ],
+          "extra_flags": [],
+          "local_directory": "~/models/vllm-amd/glm53-reap25-dspark-2c78becf",
+          "download": {
+            "directory": "~/models/vllm-amd/glm53-reap25-dspark-2c78becf",
+            "files": [
+              {
+                "path": "config.json",
+                "size_bytes": 1932
+              },
+              {
+                "path": "config.py",
+                "size_bytes": 2342
+              },
+              {
+                "path": "model.safetensors",
+                "size_bytes": 2499134874
+              }
+            ]
+          }
+        },
+        {
+          "id": "vllm-amd-qwen38-flash-next-fp8",
+          "name": "Qwen3.8 Flash Next FP8",
+          "repo": "Qwen/Qwen3.8-Flash-Next-FP8",
+          "revision": "7fb48d708ca6cd8eeed8f4db0433be18af96984f",
+          "requires_local_model": true,
+          "requires_preparation": true,
+          "preparation": "vllm-amd-deepseek-native",
+          "local_directory": "~/models/vllm-amd/qwen38-fp8-7fb48d70/prepared",
+          "toolbox_ids": [
+            "strix-vllm-amd-usb4"
+          ],
+          "trust_remote": true,
+          "valid_tp": [
+            2
+          ],
+          "attention_backend": null,
+          "attention_backend_label": "Native Qwen sparse attention",
+          "ctx": "262144",
+          "default_max_num_seqs": 2,
+          "extra_flags": [],
+          "download": {
+            "directory": "~/models/vllm-amd/qwen38-fp8-7fb48d70/source",
+            "files": [
+              {
+                "path": "chat_template.jinja",
+                "size_bytes": 9004
+              },
+              {
+                "path": "config.json",
+                "size_bytes": 72514
+              },
+              {
+                "path": "generation_config.json",
+                "size_bytes": 202
+              },
+              {
+                "path": "merges.txt",
+                "size_bytes": 3353259
+              },
+              {
+                "path": "model-00001-of-00131.safetensors",
+                "size_bytes": 1040155912
+              },
+              {
+                "path": "model-00002-of-00131.safetensors",
+                "size_bytes": 1678209208
+              },
+              {
+                "path": "model-00003-of-00131.safetensors",
+                "size_bytes": 993901136
+              },
+              {
+                "path": "model-00004-of-00131.safetensors",
+                "size_bytes": 1678209208
+              },
+              {
+                "path": "model-00005-of-00131.safetensors",
+                "size_bytes": 1717267690
+              },
+              {
+                "path": "model-00006-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00007-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00008-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00009-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00010-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00011-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00012-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00013-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00014-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00015-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00016-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00017-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00018-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00019-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00020-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00021-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00022-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00023-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00024-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00025-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00026-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00027-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00028-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00029-of-00131.safetensors",
+                "size_bytes": 1600008328
+              },
+              {
+                "path": "model-00030-of-00131.safetensors",
+                "size_bytes": 1600008336
+              },
+              {
+                "path": "model-00031-of-00131.safetensors",
+                "size_bytes": 1600008336
+              },
+              {
+                "path": "model-00032-of-00131.safetensors",
+                "size_bytes": 1600008336
+              },
+              {
+                "path": "model-00033-of-00131.safetensors",
+                "size_bytes": 1600008336
+              },
+              {
+                "path": "model-00034-of-00131.safetensors",
+                "size_bytes": 1600008336
+              },
+              {
+                "path": "model-00035-of-00131.safetensors",
+                "size_bytes": 1600008336
+              },
+              {
+                "path": "model-00036-of-00131.safetensors",
+                "size_bytes": 1600008336
+              },
+              {
+                "path": "model-00037-of-00131.safetensors",
+                "size_bytes": 942343240
+              },
+              {
+                "path": "model-00038-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00039-of-00131.safetensors",
+                "size_bytes": 877983696
+              },
+              {
+                "path": "model-00040-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00041-of-00131.safetensors",
+                "size_bytes": 1103350296
+              },
+              {
+                "path": "model-00042-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00043-of-00131.safetensors",
+                "size_bytes": 1000455912
+              },
+              {
+                "path": "model-00044-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00045-of-00131.safetensors",
+                "size_bytes": 993902176
+              },
+              {
+                "path": "model-00046-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00047-of-00131.safetensors",
+                "size_bytes": 878065752
+              },
+              {
+                "path": "model-00048-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00049-of-00131.safetensors",
+                "size_bytes": 1096817160
+              },
+              {
+                "path": "model-00050-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00051-of-00131.safetensors",
+                "size_bytes": 993902176
+              },
+              {
+                "path": "model-00052-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00053-of-00131.safetensors",
+                "size_bytes": 1000455920
+              },
+              {
+                "path": "model-00054-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00055-of-00131.safetensors",
+                "size_bytes": 877983696
+              },
+              {
+                "path": "model-00056-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00057-of-00131.safetensors",
+                "size_bytes": 1103350288
+              },
+              {
+                "path": "model-00058-of-00131.safetensors",
+                "size_bytes": 1678209208
+              },
+              {
+                "path": "model-00059-of-00131.safetensors",
+                "size_bytes": 877982872
+              },
+              {
+                "path": "model-00060-of-00131.safetensors",
+                "size_bytes": 1794100080
+              },
+              {
+                "path": "model-00061-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00062-of-00131.safetensors",
+                "size_bytes": 1832994688
+              },
+              {
+                "path": "model-00063-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00064-of-00131.safetensors",
+                "size_bytes": 993902176
+              },
+              {
+                "path": "model-00065-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00066-of-00131.safetensors",
+                "size_bytes": 880605240
+              },
+              {
+                "path": "model-00067-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00068-of-00131.safetensors",
+                "size_bytes": 1096796552
+              },
+              {
+                "path": "model-00069-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00070-of-00131.safetensors",
+                "size_bytes": 993907416
+              },
+              {
+                "path": "model-00071-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00072-of-00131.safetensors",
+                "size_bytes": 1000456024
+              },
+              {
+                "path": "model-00073-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00074-of-00131.safetensors",
+                "size_bytes": 877983696
+              },
+              {
+                "path": "model-00075-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00076-of-00131.safetensors",
+                "size_bytes": 1100073480
+              },
+              {
+                "path": "model-00077-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00078-of-00131.safetensors",
+                "size_bytes": 993984232
+              },
+              {
+                "path": "model-00079-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00080-of-00131.safetensors",
+                "size_bytes": 877983688
+              },
+              {
+                "path": "model-00081-of-00131.safetensors",
+                "size_bytes": 1678209208
+              },
+              {
+                "path": "model-00082-of-00131.safetensors",
+                "size_bytes": 1096816112
+              },
+              {
+                "path": "model-00083-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00084-of-00131.safetensors",
+                "size_bytes": 877983696
+              },
+              {
+                "path": "model-00085-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00086-of-00131.safetensors",
+                "size_bytes": 1103350296
+              },
+              {
+                "path": "model-00087-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00088-of-00131.safetensors",
+                "size_bytes": 1000455920
+              },
+              {
+                "path": "model-00089-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00090-of-00131.safetensors",
+                "size_bytes": 997179104
+              },
+              {
+                "path": "model-00091-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00092-of-00131.safetensors",
+                "size_bytes": 877983696
+              },
+              {
+                "path": "model-00093-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00094-of-00131.safetensors",
+                "size_bytes": 1096796928
+              },
+              {
+                "path": "model-00095-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00096-of-00131.safetensors",
+                "size_bytes": 993902176
+              },
+              {
+                "path": "model-00097-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00098-of-00131.safetensors",
+                "size_bytes": 993902176
+              },
+              {
+                "path": "model-00099-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00100-of-00131.safetensors",
+                "size_bytes": 877984072
+              },
+              {
+                "path": "model-00101-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00102-of-00131.safetensors",
+                "size_bytes": 1096797160
+              },
+              {
+                "path": "model-00103-of-00131.safetensors",
+                "size_bytes": 1678209208
+              },
+              {
+                "path": "model-00104-of-00131.safetensors",
+                "size_bytes": 993901144
+              },
+              {
+                "path": "model-00105-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00106-of-00131.safetensors",
+                "size_bytes": 1025359600
+              },
+              {
+                "path": "model-00107-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00108-of-00131.safetensors",
+                "size_bytes": 1062060032
+              },
+              {
+                "path": "model-00109-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00110-of-00131.safetensors",
+                "size_bytes": 877983696
+              },
+              {
+                "path": "model-00111-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00112-of-00131.safetensors",
+                "size_bytes": 1096797168
+              },
+              {
+                "path": "model-00113-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00114-of-00131.safetensors",
+                "size_bytes": 993907400
+              },
+              {
+                "path": "model-00115-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00116-of-00131.safetensors",
+                "size_bytes": 993902176
+              },
+              {
+                "path": "model-00117-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00118-of-00131.safetensors",
+                "size_bytes": 878004272
+              },
+              {
+                "path": "model-00119-of-00131.safetensors",
+                "size_bytes": 1678211256
+              },
+              {
+                "path": "model-00120-of-00131.safetensors",
+                "size_bytes": 1109903856
+              },
+              {
+                "path": "model-00121-of-00131.safetensors",
+                "size_bytes": 1678209208
+              },
+              {
+                "path": "model-00122-of-00131.safetensors",
+                "size_bytes": 993901136
+              },
+              {
+                "path": "model-00123-of-00131.safetensors",
+                "size_bytes": 1678209208
+              },
+              {
+                "path": "model-00124-of-00131.safetensors",
+                "size_bytes": 891089968
+              },
+              {
+                "path": "model-00125-of-00131.safetensors",
+                "size_bytes": 1678209208
+              },
+              {
+                "path": "model-00126-of-00131.safetensors",
+                "size_bytes": 1096795496
+              },
+              {
+                "path": "model-00127-of-00131.safetensors",
+                "size_bytes": 1678209208
+              },
+              {
+                "path": "model-00128-of-00131.safetensors",
+                "size_bytes": 993901136
+              },
+              {
+                "path": "model-00129-of-00131.safetensors",
+                "size_bytes": 1678209208
+              },
+              {
+                "path": "model-00130-of-00131.safetensors",
+                "size_bytes": 2136177320
+              },
+              {
+                "path": "model-00131-of-00131.safetensors",
+                "size_bytes": 1271398496
+              },
+              {
+                "path": "model.safetensors.index.json",
+                "size_bytes": 17410140
+              },
+              {
+                "path": "preprocessor_config.json",
+                "size_bytes": 390
+              },
+              {
+                "path": "tokenizer.json",
+                "size_bytes": 12809320
+              },
+              {
+                "path": "tokenizer_config.json",
+                "size_bytes": 9984
+              },
+              {
+                "path": "video_preprocessor_config.json",
+                "size_bytes": 385
+              },
+              {
+                "path": "vocab.json",
+                "size_bytes": 6722759
+              }
+            ]
+          }
+        },
+        {
+          "id": "vllm-amd-glm53-flash-nvfp4",
+          "name": "GLM5.3 Flash NVFP4",
+          "repo": "RedHatAI/GLM-5.3-Flash-NVFP4",
+          "revision": "6550832d4233ac6159a42a851768349096d8f1ff",
+          "requires_local_model": true,
+          "requires_preparation": true,
+          "preparation": "vllm-amd-deepseek-native",
+          "local_directory": "~/models/vllm-amd/glm53-flash-nvfp4-6550832d/prepared",
+          "toolbox_ids": [
+            "strix-vllm-amd-usb4"
+          ],
+          "trust_remote": true,
+          "valid_tp": [
+            2
+          ],
+          "attention_backend": null,
+          "attention_backend_label": "Native GLM sparse MLA",
+          "ctx": "1048576",
+          "default_max_num_seqs": 2,
+          "extra_flags": [],
+          "download": {
+            "directory": "~/models/vllm-amd/glm53-flash-nvfp4-6550832d/source",
+            "files": [
+              {
+                "path": ".gitattributes",
+                "size_bytes": 1635
+              },
+              {
+                "path": "LICENSE",
+                "size_bytes": 1069
+              },
+              {
+                "path": "README.md",
+                "size_bytes": 3660
+              },
+              {
+                "path": "chat_template.jinja",
+                "size_bytes": 10830
+              },
+              {
+                "path": "config.json",
+                "size_bytes": 53876
+              },
+              {
+                "path": "generation_config.json",
+                "size_bytes": 194
+              },
+              {
+                "path": "model-00001-of-00010.safetensors",
+                "size_bytes": 20002894272
+              },
+              {
+                "path": "model-00002-of-00010.safetensors",
+                "size_bytes": 20002803476
+              },
+              {
+                "path": "model-00003-of-00010.safetensors",
+                "size_bytes": 20000726256
+              },
+              {
+                "path": "model-00004-of-00010.safetensors",
+                "size_bytes": 20000334356
+              },
+              {
+                "path": "model-00005-of-00010.safetensors",
+                "size_bytes": 20000724512
+              },
+              {
+                "path": "model-00006-of-00010.safetensors",
+                "size_bytes": 20000331556
+              },
+              {
+                "path": "model-00007-of-00010.safetensors",
+                "size_bytes": 20000725168
+              },
+              {
+                "path": "model-00008-of-00010.safetensors",
+                "size_bytes": 20000332348
+              },
+              {
+                "path": "model-00009-of-00010.safetensors",
+                "size_bytes": 20000722232
+              },
+              {
+                "path": "model-00010-of-00010.safetensors",
+                "size_bytes": 10215657876
+              },
+              {
+                "path": "model.safetensors.index.json",
+                "size_bytes": 17055736
+              },
+              {
+                "path": "model_mtp.safetensors",
+                "size_bytes": 7618560424
+              },
+              {
+                "path": "processor_config.json",
+                "size_bytes": 909
+              },
+              {
+                "path": "recipe.yaml",
+                "size_bytes": 1200
+              },
+              {
+                "path": "tokenizer.json",
+                "size_bytes": 20217442
+              },
+              {
+                "path": "tokenizer_config.json",
+                "size_bytes": 761
+              }
+            ]
+          }
         }
       ],
       "config": {
@@ -4089,6 +5431,38 @@
         },
         {
           "id": "gufo-inkling-2-mini-ud-q4-k-xl",
+          "name": "Inkling 2 Mini \u2014 UD-Q4_K_XL + DFlash2",
+          "family": "Inkling 2 Mini",
+          "quant": "UD-Q4_K_XL",
+          "repo": "unsloth/Inkling-2-Mini-GGUF",
+          "revision": "8078d149286eec7193795413b9e0643da6d11fa1",
+          "directory": "Inkling-2-Mini-GGUF",
+          "model_path": "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+          "served_model_name": "Inkling-2-Mini",
+          "context_size": 1048576,
+          "server_defaults": {
+            "max_tokens": -1
+          },
+          "files": [
+            {
+              "path": "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+              "size_bytes": 17629760736,
+              "sha256": "e64276656f072e9b2197a61723667cbdb71da66a716ffd966e572c21088f3cd3"
+            }
+          ],
+          "speculation": {
+            "mode": "dflash2",
+            "repo": "gufo-org/Inkling-2-Mini-DFlash2-GGUF",
+            "revision": "96e03104870e60b3ac1220ed24150bba9c4eb5a6",
+            "directory": "Inkling-2-Mini-DFlash2-96e03104",
+            "path": "Inkling-2-Mini-DFlash2-Q4_K_M.gguf",
+            "size_bytes": 300207584,
+            "sha256": "cdc7f89ee6e257a3639ec2a2eec202931ad83ef5c757d7885f6f32b4173ed421",
+            "draft_tokens": 7
+          }
+        },
+        {
+          "id": "gufo-inkling-2-mini-ud-q4-k-xl-dspark",
           "name": "Inkling 2 Mini \u2014 UD-Q4_K_XL + DSpark",
           "family": "Inkling 2 Mini",
           "quant": "UD-Q4_K_XL",
@@ -4175,6 +5549,125 @@
               "size_bytes": 2776833
             }
           ]
+        },
+        {
+          "id": "gufo-qwen3-asr-1-7b",
+          "speech_device": "npu",
+          "name": "Qwen3-ASR 1.7B \u2014 Speech to text",
+          "modality": "asr",
+          "family": "Qwen3-ASR",
+          "quant": "BF16",
+          "repo": "Qwen/Qwen3-ASR-1.7B",
+          "revision": "7278e1e70fe206f11671096ffdd38061171dd6e5",
+          "directory": "Qwen3-ASR-1.7B-7278e1e",
+          "model_path": "config.json",
+          "served_model_name": "qwen3-asr-1.7b",
+          "context_size": 1024,
+          "files": [
+            {
+              "path": ".gitattributes",
+              "size_bytes": 1519
+            },
+            {
+              "path": "README.md",
+              "size_bytes": 57456
+            },
+            {
+              "path": "chat_template.json",
+              "size_bytes": 1161
+            },
+            {
+              "path": "config.json",
+              "size_bytes": 6194
+            },
+            {
+              "path": "generation_config.json",
+              "size_bytes": 142
+            },
+            {
+              "path": "merges.txt",
+              "size_bytes": 1671853
+            },
+            {
+              "path": "model-00001-of-00002.safetensors",
+              "size_bytes": 4220320824
+            },
+            {
+              "path": "model-00002-of-00002.safetensors",
+              "size_bytes": 478200688
+            },
+            {
+              "path": "model.safetensors.index.json",
+              "size_bytes": 64821
+            },
+            {
+              "path": "preprocessor_config.json",
+              "size_bytes": 330
+            },
+            {
+              "path": "tokenizer_config.json",
+              "size_bytes": 12487
+            },
+            {
+              "path": "vocab.json",
+              "size_bytes": 2776833
+            }
+          ]
+        },
+        {
+          "id": "gufo-qwen4-35b-a3b-ud-q4-k-xl",
+          "name": "Qwen4-35B-A3B \u2014 UD-Q4_K_XL + IQ4_NL Engram \u00b7 MTP7",
+          "family": "Qwen4",
+          "quant": "UD-Q4_K_XL",
+          "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+          "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+          "directory": "Qwen4-35B-A3B-GGUF-Gufo",
+          "model_path": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+          "served_model_name": "Qwen4-35B-A3B",
+          "context_size": 1048576,
+          "published_context_size": 1048576,
+          "tested_input_tokens": 1048320,
+          "server_defaults": {
+            "max_tokens": -1
+          },
+          "files": [
+            {
+              "path": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+              "size_bytes": 24719106144
+            },
+            {
+              "path": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf",
+              "size_bytes": 11520258240
+            }
+          ],
+          "speculation": {
+            "mode": "mtp",
+            "embedded": true,
+            "draft_tokens": 7
+          },
+          "image_pin": {
+            "toolbox_image": "docker.io/kyuz0/amd-strix-halo-toolboxes:rocm-10.0-gufo",
+            "image": "docker.io/kyuz0/amd-strix-halo-toolboxes@sha256:247966e54063fe270c60a2eaa238d9e1ab0d93be68758fab6362bfa461a59451"
+          },
+          "sampling_defaults": {
+            "temperature": 1.0,
+            "top_p": 0.95,
+            "top_k": 20,
+            "min_p": 0.0,
+            "repeat_penalty": 1.0,
+            "presence_penalty": 0.0,
+            "frequency_penalty": 0.0,
+            "preserve_thinking": "on"
+          },
+          "vision": {
+            "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+            "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+            "directory": "Qwen4-35B-A3B-GGUF-Gufo/vision",
+            "path": "mmproj-BF16.gguf",
+            "size_bytes": 902822144,
+            "sha256": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e"
+          },
+          "default_vision": true
         }
       ]
     },
@@ -4389,6 +5882,110 @@
               "prefill_interleave": "0",
               "ngram_placement": "disk",
               "description": "Single request with YaRN context extension. Uses SSD for n-grams."
+            }
+          ]
+        },
+        {
+          "id": "radiance-qwen4-iq8r-r9700-7e3f4bfd",
+          "name": "Qwen4-35B-A3B IQ8R-RTN \u00b7 R9700",
+          "repo": "StillDeadcode/qwen4-35b-a3b-iq8r-rtn",
+          "revision": "7e3f4bfd8a54687af4be6066ee30508b51b7e84b",
+          "directory": "qwen4-35b-a3b-iq8r-df2-7e3f4bfd",
+          "filename": "qwen4-35b-a3b-iq8r-df2.rad",
+          "size_bytes": 58201735168,
+          "family": "qwen4",
+          "speculation": "dflash2",
+          "draft_tokens": 7,
+          "context_size": 1048576,
+          "tensor_parallel": 4,
+          "vision": true,
+          "ngram_placement": "auto",
+          "max_sessions": 16,
+          "default_profile": "tp4-native",
+          "toolbox_ids": [
+            "r9700-radiance-rocm-10-1"
+          ],
+          "platforms": [
+            "r9700"
+          ],
+          "config_format": "yaml",
+          "kv_cache_dtype": "i8",
+          "thinking_effort": "high",
+          "serving_profiles": [
+            {
+              "id": "tp1-native",
+              "name": "1 R9700 GPU \u00b7 native 1M",
+              "tensor_parallel": 1,
+              "max_sessions": 16,
+              "default_sessions": 1,
+              "context_size": 1048576,
+              "checkpoint_slots": 32,
+              "placement": "auto",
+              "max_batched_tokens": null,
+              "host_pool_mib": 20480
+            },
+            {
+              "id": "tp2-native",
+              "name": "2 R9700 GPUs \u00b7 native 1M",
+              "tensor_parallel": 2,
+              "max_sessions": 16,
+              "default_sessions": 1,
+              "context_size": 1048576,
+              "checkpoint_slots": 32,
+              "placement": "auto",
+              "max_batched_tokens": null
+            },
+            {
+              "id": "tp4-native",
+              "name": "4 R9700 GPUs \u00b7 native 1M",
+              "tensor_parallel": 4,
+              "max_sessions": 16,
+              "default_sessions": 1,
+              "context_size": 1048576,
+              "checkpoint_slots": 32,
+              "placement": "auto",
+              "max_batched_tokens": null,
+              "ngram_placement": "ram"
+            }
+          ]
+        },
+        {
+          "id": "radiance-qwen4-iq8r-strix-7e3f4bfd",
+          "name": "Qwen4-35B-A3B IQ8R-RTN \u00b7 Strix Halo",
+          "repo": "StillDeadcode/qwen4-35b-a3b-iq8r-rtn",
+          "revision": "7e3f4bfd8a54687af4be6066ee30508b51b7e84b",
+          "directory": "qwen4-35b-a3b-iq8r-df2-7e3f4bfd",
+          "filename": "qwen4-35b-a3b-iq8r-df2.rad",
+          "size_bytes": 58201735168,
+          "family": "qwen4",
+          "speculation": "dflash2",
+          "draft_tokens": 7,
+          "context_size": 1048576,
+          "tensor_parallel": 1,
+          "vision": true,
+          "ngram_placement": "auto",
+          "max_sessions": 1,
+          "default_profile": "strix-native",
+          "toolbox_ids": [
+            "strix-halo-radiance-rocm-10-1"
+          ],
+          "platforms": [
+            "strix-halo"
+          ],
+          "config_format": "yaml",
+          "kv_cache_dtype": "bf16",
+          "thinking_effort": "high",
+          "serving_profiles": [
+            {
+              "id": "strix-native",
+              "name": "Strix Halo \u00b7 1 request \u00b7 native 1M",
+              "tensor_parallel": 1,
+              "max_sessions": 1,
+              "default_sessions": 1,
+              "context_size": 1048576,
+              "placement": "auto",
+              "gpu_memory_mib": 81920,
+              "max_batched_tokens": null
             }
           ]
         },
@@ -5072,6 +6669,2902 @@
           "model_path": "Maya-S",
           "pack_directory": "Maya-S/cockpit-pack",
           "drafter": "dspark/dspark.json"
+        }
+      ]
+    },
+    "loom": {
+      "kind": "loom_package",
+      "storage": {
+        "config_key": "models_dir",
+        "default": "~/models"
+      },
+      "models": [
+        {
+          "id": "loom-inkling-2-mini-q4xl",
+          "name": "Inkling 2 Mini \u2014 Q4 XL + DSpark",
+          "directory": "Inkling-2-Mini-Loom-53127fe1",
+          "package": "package/model.json",
+          "context_size": 1048576,
+          "published_context_size": 1048576,
+          "tested_input_tokens": 1048026,
+          "recommended": true,
+          "files": [
+            {
+              "path": "package/draft_weights.loom",
+              "size_bytes": 5414,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "draft_weights.loom"
+              }
+            },
+            {
+              "path": "package/head_weights.loom",
+              "size_bytes": 3846,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "head_weights.loom"
+              }
+            },
+            {
+              "path": "package/info.json",
+              "size_bytes": 27215,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "info.json"
+              }
+            },
+            {
+              "path": "package/llm_config.json",
+              "size_bytes": 5735,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "llm_config.json"
+              }
+            },
+            {
+              "path": "package/model.json",
+              "size_bytes": 2085,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "model.json"
+              }
+            },
+            {
+              "path": "package/model_depth1.json",
+              "size_bytes": 1740,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "model_depth1.json"
+              }
+            },
+            {
+              "path": "package/model_depth2.json",
+              "size_bytes": 1740,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "model_depth2.json"
+              }
+            },
+            {
+              "path": "package/model_depth3.json",
+              "size_bytes": 1740,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "model_depth3.json"
+              }
+            },
+            {
+              "path": "package/program/control.loom",
+              "size_bytes": 269767,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "program/control.loom"
+              }
+            },
+            {
+              "path": "package/program/llm.loom",
+              "size_bytes": 9173055,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "program/llm.loom"
+              }
+            },
+            {
+              "path": "package/program/prepare.loom",
+              "size_bytes": 19700,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "program/prepare.loom"
+              }
+            },
+            {
+              "path": "package/program/service.loom",
+              "size_bytes": 26042,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "program/service.loom"
+              }
+            },
+            {
+              "path": "package/program/storage.loom",
+              "size_bytes": 12748,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "program/storage.loom"
+              }
+            },
+            {
+              "path": "package/program/vision_control.loom",
+              "size_bytes": 8539,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "program/vision_control.loom"
+              }
+            },
+            {
+              "path": "package/program/vision_encoder.loom",
+              "size_bytes": 295912,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "program/vision_encoder.loom"
+              }
+            },
+            {
+              "path": "package/program/vision_prepare.loom",
+              "size_bytes": 1804,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "program/vision_prepare.loom"
+              }
+            },
+            {
+              "path": "package/program/vision_stages.loom",
+              "size_bytes": 916,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "program/vision_stages.loom"
+              }
+            },
+            {
+              "path": "package/tokenizer.json",
+              "size_bytes": 12242935,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "tokenizer.json"
+              }
+            },
+            {
+              "path": "package/weights.loom",
+              "size_bytes": 103772,
+              "source": {
+                "repo": "loom-fun/unsloth-Inkling-2-Mini-loom",
+                "revision": "53127fe1faac17eba76e1de3d608d41fbbadde99",
+                "path": "weights.loom"
+              }
+            },
+            {
+              "path": "package/parameter/Inkling-2-Mini-UD-Q4_K_XL.gguf",
+              "size_bytes": 17629760736,
+              "source": {
+                "repo": "unsloth/Inkling-2-Mini-GGUF",
+                "revision": "8078d149286eec7193795413b9e0643da6d11fa1",
+                "path": "Inkling-2-Mini-UD-Q4_K_XL.gguf"
+              }
+            },
+            {
+              "path": "package/parameter/dspark-Inkling-2-Mini-Q8_0.gguf",
+              "size_bytes": 503889952,
+              "source": {
+                "repo": "unsloth/Inkling-2-Mini-GGUF",
+                "revision": "8078d149286eec7193795413b9e0643da6d11fa1",
+                "path": "dspark-Inkling-2-Mini-Q8_0.gguf"
+              }
+            }
+          ]
+        },
+        {
+          "id": "loom-qwen4-35b-a3b-q4km",
+          "name": "Qwen4-35B-A3B \u2014 Q4_K_M + Q5_0 Engram \u00b7 MTP3 \u00b7 Vision \u00b7 128K",
+          "directory": "loom/Qwen-Qwen4-35B-A3B-6c7babeb",
+          "package": "model.json",
+          "context_size": 131072,
+          "published_context_size": 1048576,
+          "model_name": "Qwen4-35B-A3B",
+          "preset": "chat",
+          "rows": 4,
+          "speculation": "mtp",
+          "draft_tokens": 3,
+          "vision": true,
+          "files": [
+            {
+              "path": "head_weights.loom",
+              "size_bytes": 3850,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "head_weights.loom"
+              }
+            },
+            {
+              "path": "llm_config.json",
+              "size_bytes": 74909,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "llm_config.json"
+              }
+            },
+            {
+              "path": "model.json",
+              "size_bytes": 4584,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "model.json"
+              }
+            },
+            {
+              "path": "model.json.lock",
+              "size_bytes": 1067,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "model.json.lock"
+              }
+            },
+            {
+              "path": "program/control.loom",
+              "size_bytes": 187175,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "program/control.loom"
+              }
+            },
+            {
+              "path": "program/llm.loom",
+              "size_bytes": 6706886,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "program/llm.loom"
+              }
+            },
+            {
+              "path": "program/prepare.loom",
+              "size_bytes": 17620,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "program/prepare.loom"
+              }
+            },
+            {
+              "path": "program/service.loom",
+              "size_bytes": 26042,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "program/service.loom"
+              }
+            },
+            {
+              "path": "program/storage.loom",
+              "size_bytes": 12744,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "program/storage.loom"
+              }
+            },
+            {
+              "path": "program/vision_control.loom",
+              "size_bytes": 8539,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "program/vision_control.loom"
+              }
+            },
+            {
+              "path": "program/vision_encoder.loom",
+              "size_bytes": 297030,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "program/vision_encoder.loom"
+              }
+            },
+            {
+              "path": "program/vision_prepare.loom",
+              "size_bytes": 1814,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "program/vision_prepare.loom"
+              }
+            },
+            {
+              "path": "program/vision_stages.loom",
+              "size_bytes": 916,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "program/vision_stages.loom"
+              }
+            },
+            {
+              "path": "tokenizer.json",
+              "size_bytes": 9833560,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "tokenizer.json"
+              }
+            },
+            {
+              "path": "weights.loom",
+              "size_bytes": 467665,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "6c7babeb14c4bfebce51378b4c9342c3cc344891",
+                "path": "weights.loom"
+              }
+            },
+            {
+              "path": "parameter/Qwen4-35B-A3B-Q4_K_M.gguf",
+              "size_bytes": 36007915136,
+              "source": {
+                "repo": "loom-fun/Qwen4-35B-A3B-GGUF",
+                "revision": "900d704785a9c33062361bf7d773655f99d30fe6",
+                "path": "Qwen4-35B-A3B-Q4_K_M.gguf"
+              }
+            },
+            {
+              "path": "parameter/mtp-Qwen4-35B-A3B-Q4_K_M.gguf",
+              "size_bytes": 1288913120,
+              "source": {
+                "repo": "loom-fun/Qwen4-35B-A3B-GGUF",
+                "revision": "900d704785a9c33062361bf7d773655f99d30fe6",
+                "path": "mtp-Qwen4-35B-A3B-Q4_K_M.gguf"
+              }
+            },
+            {
+              "path": "parameter/mmproj-Qwen4-35B-A3B-BF16.gguf",
+              "size_bytes": 902822368,
+              "source": {
+                "repo": "loom-fun/Qwen4-35B-A3B-GGUF",
+                "revision": "900d704785a9c33062361bf7d773655f99d30fe6",
+                "path": "mmproj-Qwen4-35B-A3B-BF16.gguf"
+              }
+            }
+          ],
+          "pool_backing": "fixed",
+          "active_completion": true,
+          "tested_input_tokens": 129060,
+          "image_pin": {
+            "toolbox_image": "docker.io/kyuz0/amd-strix-halo-toolboxes:rocm-10.0-loom",
+            "image": "docker.io/kyuz0/amd-strix-halo-toolboxes@sha256:cecbe049807f2bf2fb01818771ee511c44daf05b013f5cb534adacd4888b8ea6"
+          }
+        },
+        {
+          "id": "loom-qwen4-35b-a3b-q4km-188cdd6e",
+          "name": "Qwen4-35B-A3B \u2014 Q4_K_M + Q5_0 Engram \u00b7 Q8 MTP2 \u00b7 Vision \u00b7 1M",
+          "directory": "loom/Qwen-Qwen4-35B-A3B-188cdd6e",
+          "package": "model.json",
+          "context_size": 1048576,
+          "published_context_size": 1048576,
+          "model_name": "Qwen4-35B-A3B",
+          "preset": "chat",
+          "rows": 4,
+          "speculation": "mtp",
+          "draft_tokens": 2,
+          "vision": true,
+          "files": [
+            {
+              "path": "head_weights.loom",
+              "size_bytes": 3850,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "head_weights.loom"
+              }
+            },
+            {
+              "path": "llm_config.json",
+              "size_bytes": 70048,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "llm_config.json"
+              }
+            },
+            {
+              "path": "model.json",
+              "size_bytes": 4788,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "model.json"
+              }
+            },
+            {
+              "path": "model.json.lock",
+              "size_bytes": 1525,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "model.json.lock"
+              }
+            },
+            {
+              "path": "program/control.loom",
+              "size_bytes": 210230,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "program/control.loom"
+              }
+            },
+            {
+              "path": "program/llm.loom",
+              "size_bytes": 9710895,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "program/llm.loom"
+              }
+            },
+            {
+              "path": "program/prepare.loom",
+              "size_bytes": 20642,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "program/prepare.loom"
+              }
+            },
+            {
+              "path": "program/service.loom",
+              "size_bytes": 26473,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "program/service.loom"
+              }
+            },
+            {
+              "path": "program/storage.loom",
+              "size_bytes": 12933,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "program/storage.loom"
+              }
+            },
+            {
+              "path": "program/vision_control.loom",
+              "size_bytes": 8539,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "program/vision_control.loom"
+              }
+            },
+            {
+              "path": "program/vision_encoder.loom",
+              "size_bytes": 251150,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "program/vision_encoder.loom"
+              }
+            },
+            {
+              "path": "program/vision_prepare.loom",
+              "size_bytes": 1814,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "program/vision_prepare.loom"
+              }
+            },
+            {
+              "path": "program/vision_stages.loom",
+              "size_bytes": 916,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "program/vision_stages.loom"
+              }
+            },
+            {
+              "path": "tokenizer.json",
+              "size_bytes": 9833560,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "tokenizer.json"
+              }
+            },
+            {
+              "path": "weights.loom",
+              "size_bytes": 467996,
+              "source": {
+                "repo": "loom-fun/Qwen-Qwen4-35B-A3B-loom",
+                "revision": "188cdd6ee83641cf248080c2b1416e972eba8a24",
+                "path": "weights.loom"
+              }
+            },
+            {
+              "path": "parameter/Qwen4-35B-A3B-Q4_K_M.gguf",
+              "size_bytes": 36007915136,
+              "source": {
+                "repo": "loom-fun/Qwen4-35B-A3B-GGUF",
+                "revision": "900d704785a9c33062361bf7d773655f99d30fe6",
+                "path": "Qwen4-35B-A3B-Q4_K_M.gguf"
+              }
+            },
+            {
+              "path": "parameter/mmproj-Qwen4-35B-A3B-BF16.gguf",
+              "size_bytes": 902822368,
+              "source": {
+                "repo": "loom-fun/Qwen4-35B-A3B-GGUF",
+                "revision": "900d704785a9c33062361bf7d773655f99d30fe6",
+                "path": "mmproj-Qwen4-35B-A3B-BF16.gguf"
+              }
+            },
+            {
+              "path": "parameter/mtp-Qwen4-35B-A3B-Q8_0.gguf",
+              "size_bytes": 2006806176,
+              "source": {
+                "repo": "ggml-org/Qwen4-35B-A3B-GGUF",
+                "revision": "06c1bf24df22f0045948928730f4ac8169a81f30",
+                "path": "mtp-Qwen4-35B-A3B-Q8_0.gguf"
+              }
+            }
+          ],
+          "pool_backing": "elastic",
+          "active_completion": true,
+          "tested_input_tokens": 1046574,
+          "memory_bytes": 83000000000,
+          "image_pin": {
+            "toolbox_image": "docker.io/kyuz0/amd-strix-halo-toolboxes:rocm-10.0-loom",
+            "image": "docker.io/kyuz0/amd-strix-halo-toolboxes@sha256:581b8e99dc5fe86935bef2968a6fb5fb59e60542dab2f93bba204a0ef6083d69"
+          }
+        },
+        {
+          "id": "loom-qwen4-35b-a3b-ciru-masterclass-6afb5820",
+          "name": "Qwen4-35B-A3B Ciru MASTERCLASS \u2014 G4 + Q8 PLE \u00b7 MTP3 \u00b7 Vision \u00b7 1M",
+          "directory": "loom/Qwen4-35B-A3B-Ciru-MASTERCLASS-6afb5820",
+          "package": "model.json",
+          "context_size": 1048576,
+          "published_context_size": 1048576,
+          "model_name": "Qwen4-35B-A3B-Ciru-MASTERCLASS",
+          "preset": "vision-mtp-1m-c8",
+          "rows": 8,
+          "speculation": "mtp",
+          "draft_tokens": 3,
+          "vision": true,
+          "pool_backing": "elastic",
+          "active_completion": true,
+          "tested_input_tokens": 1046574,
+          "memory_bytes": 110000000000,
+          "image_pin": {
+            "toolbox_image": "docker.io/kyuz0/amd-strix-halo-toolboxes:rocm-10.0-loom",
+            "image": "docker.io/kyuz0/amd-strix-halo-toolboxes@sha256:c933609e0fd8c391b879d1663f5876e43afee0966726f773b41f5c350fc32d0c"
+          },
+          "files": [
+            {
+              "path": "llm_config.json",
+              "size_bytes": 8145,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "llm_config.json"
+              }
+            },
+            {
+              "path": "model.json",
+              "size_bytes": 25513,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "model.json"
+              }
+            },
+            {
+              "path": "model.json.lock",
+              "size_bytes": 27104,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "model.json.lock"
+              }
+            },
+            {
+              "path": "parameter/mtp-foundry-g4.gguf",
+              "size_bytes": 1015483776,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "parameter/mtp-foundry-g4.gguf"
+              }
+            },
+            {
+              "path": "parameter/ple-00002-of-00002.gguf",
+              "size_bytes": 21760487520,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "parameter/ple-00002-of-00002.gguf"
+              }
+            },
+            {
+              "path": "parameter/winner-v5e-core-00001-of-00002.gguf",
+              "size_bytes": 18883861088,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "parameter/winner-v5e-core-00001-of-00002.gguf"
+              }
+            },
+            {
+              "path": "program/attention.loom",
+              "size_bytes": 2437,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/attention.loom"
+              }
+            },
+            {
+              "path": "program/config.loom",
+              "size_bytes": 7272,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/config.loom"
+              }
+            },
+            {
+              "path": "program/dflash_propose.loom",
+              "size_bytes": 23555,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dflash_propose.loom"
+              }
+            },
+            {
+              "path": "program/dflash_warm.loom",
+              "size_bytes": 6995,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dflash_warm.loom"
+              }
+            },
+            {
+              "path": "program/dflash_weights.loom",
+              "size_bytes": 432,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dflash_weights.loom"
+              }
+            },
+            {
+              "path": "program/dispatch/capture.loom",
+              "size_bytes": 5494,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dispatch/capture.loom"
+              }
+            },
+            {
+              "path": "program/dispatch/embedding.loom",
+              "size_bytes": 644,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dispatch/embedding.loom"
+              }
+            },
+            {
+              "path": "program/dispatch/experts.loom",
+              "size_bytes": 36019,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dispatch/experts.loom"
+              }
+            },
+            {
+              "path": "program/dispatch/gdn.loom",
+              "size_bytes": 21728,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dispatch/gdn.loom"
+              }
+            },
+            {
+              "path": "program/dispatch/gdn_fusion.loom",
+              "size_bytes": 2473,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dispatch/gdn_fusion.loom"
+              }
+            },
+            {
+              "path": "program/dispatch/hyperconnection.loom",
+              "size_bytes": 25852,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dispatch/hyperconnection.loom"
+              }
+            },
+            {
+              "path": "program/dispatch/ple_consumer.loom",
+              "size_bytes": 2671,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dispatch/ple_consumer.loom"
+              }
+            },
+            {
+              "path": "program/dispatch/ple_hash.loom",
+              "size_bytes": 1942,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dispatch/ple_hash.loom"
+              }
+            },
+            {
+              "path": "program/dispatch/ple_lookup.loom",
+              "size_bytes": 679,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dispatch/ple_lookup.loom"
+              }
+            },
+            {
+              "path": "program/dispatch/projection.loom",
+              "size_bytes": 22320,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dispatch/projection.loom"
+              }
+            },
+            {
+              "path": "program/dispatch/qsa_split_attention.loom",
+              "size_bytes": 6312,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dispatch/qsa_split_attention.loom"
+              }
+            },
+            {
+              "path": "program/dispatch/routing.loom",
+              "size_bytes": 10620,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dispatch/routing.loom"
+              }
+            },
+            {
+              "path": "program/dispatch/vision.loom",
+              "size_bytes": 19445,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dispatch/vision.loom"
+              }
+            },
+            {
+              "path": "program/dispatch/weights_prepare.loom",
+              "size_bytes": 1413,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/dispatch/weights_prepare.loom"
+              }
+            },
+            {
+              "path": "program/epoch.loom",
+              "size_bytes": 28691,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/epoch.loom"
+              }
+            },
+            {
+              "path": "program/ffn.loom",
+              "size_bytes": 3840,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/ffn.loom"
+              }
+            },
+            {
+              "path": "program/head.loom",
+              "size_bytes": 63100,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/head.loom"
+              }
+            },
+            {
+              "path": "program/identity.loom",
+              "size_bytes": 258,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/identity.loom"
+              }
+            },
+            {
+              "path": "program/kernel/dflash_attn_lds.loom",
+              "size_bytes": 27222,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/dflash_attn_lds.loom"
+              }
+            },
+            {
+              "path": "program/kernel/dflash_ops.loom",
+              "size_bytes": 60820,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/dflash_ops.loom"
+              }
+            },
+            {
+              "path": "program/kernel/dflash_selector.loom",
+              "size_bytes": 52716,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/dflash_selector.loom"
+              }
+            },
+            {
+              "path": "program/kernel/draft_vocab.loom",
+              "size_bytes": 18373,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/draft_vocab.loom"
+              }
+            },
+            {
+              "path": "program/kernel/embedding.loom",
+              "size_bytes": 10157,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/embedding.loom"
+              }
+            },
+            {
+              "path": "program/kernel/experts.loom",
+              "size_bytes": 38074,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/experts.loom"
+              }
+            },
+            {
+              "path": "program/kernel/f32_projection.loom",
+              "size_bytes": 38077,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/f32_projection.loom"
+              }
+            },
+            {
+              "path": "program/kernel/g4_gdn_fusion.loom",
+              "size_bytes": 16554,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/g4_gdn_fusion.loom"
+              }
+            },
+            {
+              "path": "program/kernel/g4g3_vperm_tier.loom",
+              "size_bytes": 436392,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/g4g3_vperm_tier.loom"
+              }
+            },
+            {
+              "path": "program/kernel/gdn.loom",
+              "size_bytes": 26376,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/gdn.loom"
+              }
+            },
+            {
+              "path": "program/kernel/gdn_beta_alpha_q8.loom",
+              "size_bytes": 8781,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/gdn_beta_alpha_q8.loom"
+              }
+            },
+            {
+              "path": "program/kernel/gdn_commit_fused.loom",
+              "size_bytes": 64750,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/gdn_commit_fused.loom"
+              }
+            },
+            {
+              "path": "program/kernel/gdn_decode.loom",
+              "size_bytes": 108233,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/gdn_decode.loom"
+              }
+            },
+            {
+              "path": "program/kernel/gdn_fusion.loom",
+              "size_bytes": 31200,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/gdn_fusion.loom"
+              }
+            },
+            {
+              "path": "program/kernel/gdn_window.loom",
+              "size_bytes": 127342,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/gdn_window.loom"
+              }
+            },
+            {
+              "path": "program/kernel/head_q6_k.loom",
+              "size_bytes": 82734,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/head_q6_k.loom"
+              }
+            },
+            {
+              "path": "program/kernel/hyperconnection.loom",
+              "size_bytes": 314424,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/hyperconnection.loom"
+              }
+            },
+            {
+              "path": "program/kernel/hyperconnection_matrix.loom",
+              "size_bytes": 162164,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/hyperconnection_matrix.loom"
+              }
+            },
+            {
+              "path": "program/kernel/hyperconnection_s4.loom",
+              "size_bytes": 10361,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/hyperconnection_s4.loom"
+              }
+            },
+            {
+              "path": "program/kernel/iq4nl_h32_attn.loom",
+              "size_bytes": 63575,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/iq4nl_h32_attn.loom"
+              }
+            },
+            {
+              "path": "program/kernel/last_layer.loom",
+              "size_bytes": 12889,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/last_layer.loom"
+              }
+            },
+            {
+              "path": "program/kernel/lookup.loom",
+              "size_bytes": 22536,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/lookup.loom"
+              }
+            },
+            {
+              "path": "program/kernel/lookup_cohort.loom",
+              "size_bytes": 30527,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/lookup_cohort.loom"
+              }
+            },
+            {
+              "path": "program/kernel/mtp.loom",
+              "size_bytes": 24771,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/mtp.loom"
+              }
+            },
+            {
+              "path": "program/kernel/mtp_compact_head.loom",
+              "size_bytes": 138192,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/mtp_compact_head.loom"
+              }
+            },
+            {
+              "path": "program/kernel/mtp_matrix.loom",
+              "size_bytes": 8884,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/mtp_matrix.loom"
+              }
+            },
+            {
+              "path": "program/kernel/mtp_state.loom",
+              "size_bytes": 16143,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/mtp_state.loom"
+              }
+            },
+            {
+              "path": "program/kernel/pages.loom",
+              "size_bytes": 12067,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/pages.loom"
+              }
+            },
+            {
+              "path": "program/kernel/ple_cache.loom",
+              "size_bytes": 9937,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/ple_cache.loom"
+              }
+            },
+            {
+              "path": "program/kernel/ple_cache_lookup.loom",
+              "size_bytes": 4276,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/ple_cache_lookup.loom"
+              }
+            },
+            {
+              "path": "program/kernel/ple_consumer.loom",
+              "size_bytes": 30877,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/ple_consumer.loom"
+              }
+            },
+            {
+              "path": "program/kernel/ple_hash.loom",
+              "size_bytes": 18521,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/ple_hash.loom"
+              }
+            },
+            {
+              "path": "program/kernel/ple_lookup.loom",
+              "size_bytes": 3831,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/ple_lookup.loom"
+              }
+            },
+            {
+              "path": "program/kernel/projection.loom",
+              "size_bytes": 40530,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/projection.loom"
+              }
+            },
+            {
+              "path": "program/kernel/projection_qkv.loom",
+              "size_bytes": 33300,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/projection_qkv.loom"
+              }
+            },
+            {
+              "path": "program/kernel/q8.loom",
+              "size_bytes": 19372,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/q8.loom"
+              }
+            },
+            {
+              "path": "program/kernel/q8_decode_sk8.loom",
+              "size_bytes": 103204,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/q8_decode_sk8.loom"
+              }
+            },
+            {
+              "path": "program/kernel/q8_matrix.loom",
+              "size_bytes": 20927,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/q8_matrix.loom"
+              }
+            },
+            {
+              "path": "program/kernel/q8_matrix_pfmoe.loom",
+              "size_bytes": 26442,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/q8_matrix_pfmoe.loom"
+              }
+            },
+            {
+              "path": "program/kernel/q8_projection.loom",
+              "size_bytes": 22715,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/q8_projection.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qsa_attention.loom",
+              "size_bytes": 11611,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qsa_attention.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qsa_attention_decode.loom",
+              "size_bytes": 95221,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qsa_attention_decode.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qsa_fused_qkv.loom",
+              "size_bytes": 38775,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qsa_fused_qkv.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qsa_indexer.loom",
+              "size_bytes": 79384,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qsa_indexer.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qsa_rotary.loom",
+              "size_bytes": 4011,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qsa_rotary.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qsa_score_fused.loom",
+              "size_bytes": 177956,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qsa_score_fused.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qsa_score_tiled.loom",
+              "size_bytes": 89282,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qsa_score_tiled.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qsa_select_decode.loom",
+              "size_bytes": 74934,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qsa_select_decode.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qsa_selection.loom",
+              "size_bytes": 114146,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qsa_selection.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qsa_split_attention.loom",
+              "size_bytes": 181444,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qsa_split_attention.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qsa_wmma_packed.loom",
+              "size_bytes": 114829,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qsa_wmma_packed.loom"
+              }
+            },
+            {
+              "path": "program/kernel/quantized.loom",
+              "size_bytes": 17053,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/quantized.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qwen4_moe_decode_coal.loom",
+              "size_bytes": 9438,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qwen4_moe_decode_coal.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qwen4_moe_down_0ulp.loom",
+              "size_bytes": 48596,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qwen4_moe_down_0ulp.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qwen4_moe_gate_0ulp.loom",
+              "size_bytes": 39046,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qwen4_moe_gate_0ulp.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qwen4_moe_prefill.loom",
+              "size_bytes": 183428,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qwen4_moe_prefill.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qwen4_moe_s4_0ulp.loom",
+              "size_bytes": 174713,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qwen4_moe_s4_0ulp.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qwen4_router_sk8.loom",
+              "size_bytes": 58490,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qwen4_router_sk8.loom"
+              }
+            },
+            {
+              "path": "program/kernel/qwen4_shared_bf16_exact.loom",
+              "size_bytes": 67397,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/qwen4_shared_bf16_exact.loom"
+              }
+            },
+            {
+              "path": "program/kernel/routing.loom",
+              "size_bytes": 22205,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/routing.loom"
+              }
+            },
+            {
+              "path": "program/kernel/routing_matrix.loom",
+              "size_bytes": 10427,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/routing_matrix.loom"
+              }
+            },
+            {
+              "path": "program/kernel/speculation.loom",
+              "size_bytes": 24623,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/speculation.loom"
+              }
+            },
+            {
+              "path": "program/kernel/weights_prepare.loom",
+              "size_bytes": 5770,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/weights_prepare.loom"
+              }
+            },
+            {
+              "path": "program/kernel/work.loom",
+              "size_bytes": 7444,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/kernel/work.loom"
+              }
+            },
+            {
+              "path": "program/last_layer.loom",
+              "size_bytes": 13279,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/last_layer.loom"
+              }
+            },
+            {
+              "path": "program/layer.loom",
+              "size_bytes": 1824,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/layer.loom"
+              }
+            },
+            {
+              "path": "program/mtp.loom",
+              "size_bytes": 17526,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/mtp.loom"
+              }
+            },
+            {
+              "path": "program/mtp_compact_head_weights.loom",
+              "size_bytes": 3293,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/mtp_compact_head_weights.loom"
+              }
+            },
+            {
+              "path": "program/ple_cache_layout.loom",
+              "size_bytes": 6982,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/ple_cache_layout.loom"
+              }
+            },
+            {
+              "path": "program/ple_control.loom",
+              "size_bytes": 12211,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/ple_control.loom"
+              }
+            },
+            {
+              "path": "program/ple_epoch.loom",
+              "size_bytes": 4038,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/ple_epoch.loom"
+              }
+            },
+            {
+              "path": "program/ple_prepare.loom",
+              "size_bytes": 6688,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/ple_prepare.loom"
+              }
+            },
+            {
+              "path": "program/ple_residual.loom",
+              "size_bytes": 3780,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/ple_residual.loom"
+              }
+            },
+            {
+              "path": "program/prepare.loom",
+              "size_bytes": 61126,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/prepare.loom"
+              }
+            },
+            {
+              "path": "program/propose.loom",
+              "size_bytes": 14999,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/propose.loom"
+              }
+            },
+            {
+              "path": "program/qsa_attention.loom",
+              "size_bytes": 47639,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/qsa_attention.loom"
+              }
+            },
+            {
+              "path": "program/qsa_residual.loom",
+              "size_bytes": 2869,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/qsa_residual.loom"
+              }
+            },
+            {
+              "path": "program/shared/kernel/sequence/qwen3_8/accept.loom",
+              "size_bytes": 14340,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/kernel/sequence/qwen3_8/accept.loom"
+              }
+            },
+            {
+              "path": "program/shared/kernel/sequence/qwen3_8/mtp_proposal.loom",
+              "size_bytes": 15268,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/kernel/sequence/qwen3_8/mtp_proposal.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/cache/cohort.loom",
+              "size_bytes": 6683,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/cache/cohort.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/format/ggml/iq4_nl.loom",
+              "size_bytes": 1951,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/format/ggml/iq4_nl.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/format/ggml/q4_k.loom",
+              "size_bytes": 11801,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/format/ggml/q4_k.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/format/ggml/q5_k.loom",
+              "size_bytes": 9177,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/format/ggml/q5_k.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/format/ggml/q6_k.loom",
+              "size_bytes": 7881,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/format/ggml/q6_k.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/format/ggml/q8_0.loom",
+              "size_bytes": 3543,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/format/ggml/q8_0.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/linear/ggml/q8_0_bf16_matrix.loom",
+              "size_bytes": 65037,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/linear/ggml/q8_0_bf16_matrix.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/sequence/qwen3_8/continuation.loom",
+              "size_bytes": 17618,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/sequence/qwen3_8/continuation.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/sequence/qwen3_8/draft_vocabulary.loom",
+              "size_bytes": 9390,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/sequence/qwen3_8/draft_vocabulary.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/sequence/qwen3_8/feedback.loom",
+              "size_bytes": 4797,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/sequence/qwen3_8/feedback.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/sequence/qwen3_8/input.loom",
+              "size_bytes": 4241,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/sequence/qwen3_8/input.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/sequence/qwen3_8/packet.loom",
+              "size_bytes": 10162,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/sequence/qwen3_8/packet.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/sequence/qwen3_8/span.loom",
+              "size_bytes": 11491,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/sequence/qwen3_8/span.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/tensor/gated_delta.loom",
+              "size_bytes": 7702,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/tensor/gated_delta.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/tensor/matrix_publication.loom",
+              "size_bytes": 3436,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/tensor/matrix_publication.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/tensor/random.loom",
+              "size_bytes": 3787,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/tensor/random.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/tensor/sampling.loom",
+              "size_bytes": 22274,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/tensor/sampling.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/vision/qwen3_8/attention.loom",
+              "size_bytes": 52113,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/vision/qwen3_8/attention.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/vision/qwen3_8/ffn.loom",
+              "size_bytes": 31904,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/vision/qwen3_8/ffn.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/vision/qwen3_8/key_value.loom",
+              "size_bytes": 34315,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/vision/qwen3_8/key_value.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/vision/qwen3_8/merger.loom",
+              "size_bytes": 26088,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/vision/qwen3_8/merger.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/vision/qwen3_8/normalization.loom",
+              "size_bytes": 13285,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/vision/qwen3_8/normalization.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/vision/qwen3_8/panels.loom",
+              "size_bytes": 4032,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/vision/qwen3_8/panels.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/vision/qwen3_8/patch.loom",
+              "size_bytes": 17723,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/vision/qwen3_8/patch.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/vision/qwen3_8/precision.loom",
+              "size_bytes": 6089,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/vision/qwen3_8/precision.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/vision/qwen3_8/resize.loom",
+              "size_bytes": 21219,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/vision/qwen3_8/resize.loom"
+              }
+            },
+            {
+              "path": "program/shared/motif/vision/qwen3_8/workspace.loom",
+              "size_bytes": 3979,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/motif/vision/qwen3_8/workspace.loom"
+              }
+            },
+            {
+              "path": "program/shared/program/text/publication.h",
+              "size_bytes": 2329,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/publication.h"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/chat.loom",
+              "size_bytes": 100724,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/chat.loom"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/chat_history.loom",
+              "size_bytes": 15093,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/chat_history.loom"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/chat_media.loom",
+              "size_bytes": 15741,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/chat_media.loom"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/encode.loom",
+              "size_bytes": 26517,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/encode.loom"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/epoch.loom",
+              "size_bytes": 9570,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/epoch.loom"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/epoch_target.loom",
+              "size_bytes": 1345,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/epoch_target.loom"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/media.loom",
+              "size_bytes": 14262,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/media.loom"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/publish.cxx",
+              "size_bytes": 7333,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/publish.cxx"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/speculation.loom",
+              "size_bytes": 8933,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/speculation.loom"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/storage.loom",
+              "size_bytes": 9863,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/storage.loom"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/vision_control.loom",
+              "size_bytes": 10984,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/vision_control.loom"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/vision_geometry.loom",
+              "size_bytes": 10165,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/vision_geometry.loom"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/vision_pixels.loom",
+              "size_bytes": 16987,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/vision_pixels.loom"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/vision_prepare.loom",
+              "size_bytes": 3540,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/vision_prepare.loom"
+              }
+            },
+            {
+              "path": "program/shared/program/text/qwen3_8/vision_stages.loom",
+              "size_bytes": 1981,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/shared/program/text/qwen3_8/vision_stages.loom"
+              }
+            },
+            {
+              "path": "program/speculation.loom",
+              "size_bytes": 13127,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/speculation.loom"
+              }
+            },
+            {
+              "path": "program/verify.loom",
+              "size_bytes": 12760,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/verify.loom"
+              }
+            },
+            {
+              "path": "program/vision_control.loom",
+              "size_bytes": 2658,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/vision_control.loom"
+              }
+            },
+            {
+              "path": "program/vision_prepare.loom",
+              "size_bytes": 1026,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/vision_prepare.loom"
+              }
+            },
+            {
+              "path": "program/vision_projector.loom",
+              "size_bytes": 11565,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/vision_projector.loom"
+              }
+            },
+            {
+              "path": "program/weights.loom",
+              "size_bytes": 7220,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "program/weights.loom"
+              }
+            },
+            {
+              "path": "tokenizer.json",
+              "size_bytes": 12809301,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "tokenizer.json"
+              }
+            },
+            {
+              "path": "parameter/mmproj-Qwen4-35B-A3B-BF16.gguf",
+              "size_bytes": 902822368,
+              "source": {
+                "repo": "ciruai/Qwen4-35B-A3B-Ciru-MASTERCLASS",
+                "revision": "6afb5820bab98345ab5a0db69c84ff0c073388b3",
+                "path": "parameter/mmproj-Qwen4-35B-A3B-BF16.gguf"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "strix": {
+      "kind": "strix_native_bundle",
+      "storage": {
+        "config_key": "strix_models_dir",
+        "default": "~/models/strix-halo-engine-lab"
+      },
+      "config": {},
+      "models": [
+        {
+          "id": "strix-deepseek-v4-1-flash-1017",
+          "name": "DeepSeek V4.1 Flash 1017 \u00b7 Q2 + U6 / mix-B",
+          "family": "deepseek-v4.1-flash-1017",
+          "published_context": 1048576,
+          "tested_context": 1048576,
+          "groups": [
+            {
+              "id": "main",
+              "repo": "hyukudan/deepseek-v4.1-flash-gguf-mirror",
+              "revision": "311b7b64963b8eaa38ef18800c62e8046fd44faf",
+              "directory": "deepseek-v4.1-flash-1017",
+              "files": [
+                {
+                  "path": "DeepSeek-V4.1-Flash-1017-Q2.gguf",
+                  "size_bytes": 365713686528
+                }
+              ],
+              "satisfied_by": "main"
+            },
+            {
+              "id": "draft",
+              "repo": "hyukudan/deepseek-v4.1-flash-gguf-mirror",
+              "revision": "311b7b64963b8eaa38ef18800c62e8046fd44faf",
+              "directory": "deepseek-v4.1-flash-1017",
+              "files": [
+                {
+                  "path": "DeepSeek-V4.1-Flash-1017-DSpark-MXFP4.gguf",
+                  "size_bytes": 7966294016
+                }
+              ],
+              "satisfied_by": "draft"
+            },
+            {
+              "id": "dense-u6",
+              "repo": "hyukudan/DeepSeek-V4.1-Flash-1017-strix-dense-U6",
+              "revision": "289359b3992d3f7838c5c7cbde9390efa09fd870",
+              "directory": "deepseek-dense-u6-289359b3992d",
+              "files": [
+                {
+                  "path": "LICENSE",
+                  "size_bytes": 1084
+                },
+                {
+                  "path": "README.md",
+                  "size_bytes": 8880
+                },
+                {
+                  "path": "SHA256SUMS",
+                  "size_bytes": 2905
+                },
+                {
+                  "path": "aux/draft-keep-stats.jsonl",
+                  "size_bytes": 16122
+                },
+                {
+                  "path": "aux/vocab/core-ranked.bin",
+                  "size_bytes": 512228
+                },
+                {
+                  "path": "aux/vocab/core16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/core24k.bin",
+                  "size_bytes": 98304
+                },
+                {
+                  "path": "aux/vocab/core32k.bin",
+                  "size_bytes": 131072
+                },
+                {
+                  "path": "aux/vocab/core48k.bin",
+                  "size_bytes": 196608
+                },
+                {
+                  "path": "aux/vocab/core64k.bin",
+                  "size_bytes": 262144
+                },
+                {
+                  "path": "aux/vocab/pack-code.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-code16k.bin",
+                  "size_bytes": 61576
+                },
+                {
+                  "path": "aux/vocab/pack-de.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-de16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-en.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-en16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-es.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-es16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-fr.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-fr16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-it.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-it16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-ja.bin",
+                  "size_bytes": 49152
+                },
+                {
+                  "path": "aux/vocab/pack-ja16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-ko.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-ko16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-pt.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-pt16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-ru.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-ru16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-zh.bin",
+                  "size_bytes": 131072
+                },
+                {
+                  "path": "aux/vocab/pack-zh16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "c-u6.gguf",
+                  "size_bytes": 7588516384
+                },
+                {
+                  "path": "c-u6.json",
+                  "size_bytes": 43325
+                },
+                {
+                  "path": "calib/cpu.imat",
+                  "size_bytes": 16798870
+                }
+              ],
+              "satisfied_by": "dense"
+            },
+            {
+              "id": "trellis-mixb",
+              "repo": "hyukudan/DeepSeek-V4.1-Flash-1017-strix-trellis-EXL3",
+              "revision": "1cb035dd585e0b6d8b9838f6ebeee1d90c611745",
+              "directory": "deepseek-trellis-mixB-1cb035dd585e",
+              "files": [
+                {
+                  "path": "LICENSE",
+                  "size_bytes": 1084
+                },
+                {
+                  "path": "README.md",
+                  "size_bytes": 7998
+                },
+                {
+                  "path": "SHA256SUMS",
+                  "size_bytes": 16873
+                },
+                {
+                  "path": "mixB.txt",
+                  "size_bytes": 196
+                },
+                {
+                  "path": "ours-K4.sha256",
+                  "size_bytes": 4057
+                },
+                {
+                  "path": "ours-K4/dense.L0.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L1.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L10.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L11.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L12.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L13.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L14.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L15.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L16.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L17.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L18.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L19.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L2.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L20.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L21.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L22.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L23.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L24.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L25.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L26.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L27.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L28.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L29.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L3.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L30.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L31.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L32.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L33.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L34.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L35.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L36.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L37.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L38.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L39.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L4.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L5.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L6.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L7.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L8.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L9.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.head.safetensors",
+                  "size_bytes": 331225908
+                },
+                {
+                  "path": "ours-K4/index.json",
+                  "size_bytes": 25310
+                },
+                {
+                  "path": "ours-K4/proxy_err.tsv",
+                  "size_bytes": 19793
+                },
+                {
+                  "path": "ours-K5.sha256",
+                  "size_bytes": 4057
+                },
+                {
+                  "path": "ours-K5/dense.head.safetensors",
+                  "size_bytes": 413965108
+                }
+              ],
+              "satisfied_by": "trellis"
+            }
+          ],
+          "assets": {
+            "main": {
+              "path": "deepseek-v4.1-flash-1017/DeepSeek-V4.1-Flash-1017-Q2.gguf",
+              "directory": false,
+              "files": [
+                {
+                  "path": "DeepSeek-V4.1-Flash-1017-Q2.gguf",
+                  "size_bytes": 365713686528
+                }
+              ]
+            },
+            "draft": {
+              "path": "deepseek-v4.1-flash-1017/DeepSeek-V4.1-Flash-1017-DSpark-MXFP4.gguf",
+              "directory": false,
+              "files": [
+                {
+                  "path": "DeepSeek-V4.1-Flash-1017-DSpark-MXFP4.gguf",
+                  "size_bytes": 7966294016
+                }
+              ]
+            },
+            "dense": {
+              "path": "deepseek-dense-u6-289359b3992d",
+              "directory": true,
+              "files": [
+                {
+                  "path": "LICENSE",
+                  "size_bytes": 1084
+                },
+                {
+                  "path": "README.md",
+                  "size_bytes": 8880
+                },
+                {
+                  "path": "SHA256SUMS",
+                  "size_bytes": 2905
+                },
+                {
+                  "path": "aux/draft-keep-stats.jsonl",
+                  "size_bytes": 16122
+                },
+                {
+                  "path": "aux/vocab/core-ranked.bin",
+                  "size_bytes": 512228
+                },
+                {
+                  "path": "aux/vocab/core16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/core24k.bin",
+                  "size_bytes": 98304
+                },
+                {
+                  "path": "aux/vocab/core32k.bin",
+                  "size_bytes": 131072
+                },
+                {
+                  "path": "aux/vocab/core48k.bin",
+                  "size_bytes": 196608
+                },
+                {
+                  "path": "aux/vocab/core64k.bin",
+                  "size_bytes": 262144
+                },
+                {
+                  "path": "aux/vocab/pack-code.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-code16k.bin",
+                  "size_bytes": 61576
+                },
+                {
+                  "path": "aux/vocab/pack-de.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-de16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-en.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-en16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-es.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-es16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-fr.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-fr16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-it.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-it16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-ja.bin",
+                  "size_bytes": 49152
+                },
+                {
+                  "path": "aux/vocab/pack-ja16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-ko.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-ko16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-pt.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-pt16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-ru.bin",
+                  "size_bytes": 32768
+                },
+                {
+                  "path": "aux/vocab/pack-ru16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "aux/vocab/pack-zh.bin",
+                  "size_bytes": 131072
+                },
+                {
+                  "path": "aux/vocab/pack-zh16k.bin",
+                  "size_bytes": 65536
+                },
+                {
+                  "path": "c-u6.gguf",
+                  "size_bytes": 7588516384
+                },
+                {
+                  "path": "c-u6.json",
+                  "size_bytes": 43325
+                },
+                {
+                  "path": "calib/cpu.imat",
+                  "size_bytes": 16798870
+                }
+              ]
+            },
+            "trellis": {
+              "path": "deepseek-trellis-mixB-1cb035dd585e",
+              "directory": true,
+              "files": [
+                {
+                  "path": "LICENSE",
+                  "size_bytes": 1084
+                },
+                {
+                  "path": "README.md",
+                  "size_bytes": 7998
+                },
+                {
+                  "path": "SHA256SUMS",
+                  "size_bytes": 16873
+                },
+                {
+                  "path": "mixB.txt",
+                  "size_bytes": 196
+                },
+                {
+                  "path": "ours-K4.sha256",
+                  "size_bytes": 4057
+                },
+                {
+                  "path": "ours-K4/dense.L0.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L1.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L10.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L11.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L12.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L13.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L14.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L15.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L16.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L17.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L18.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L19.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L2.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L20.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L21.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L22.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L23.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L24.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L25.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L26.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L27.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L28.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L29.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L3.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L30.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L31.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L32.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L33.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L34.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L35.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L36.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L37.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L38.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L39.safetensors",
+                  "size_bytes": 81253468
+                },
+                {
+                  "path": "ours-K4/dense.L4.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L5.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L6.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L7.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L8.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.L9.safetensors",
+                  "size_bytes": 81253412
+                },
+                {
+                  "path": "ours-K4/dense.head.safetensors",
+                  "size_bytes": 331225908
+                },
+                {
+                  "path": "ours-K4/index.json",
+                  "size_bytes": 25310
+                },
+                {
+                  "path": "ours-K4/proxy_err.tsv",
+                  "size_bytes": 19793
+                },
+                {
+                  "path": "ours-K5.sha256",
+                  "size_bytes": 4057
+                },
+                {
+                  "path": "ours-K5/dense.head.safetensors",
+                  "size_bytes": 413965108
+                }
+              ]
+            }
+          },
+          "serving_context": 4096
+        },
+        {
+          "id": "strix-qwen3-8-flash-next",
+          "name": "Qwen3.8 Flash Next \u00b7 UD-Q4_K_XL + MTP",
+          "family": "qwen3.8-flash-next",
+          "published_context": 262144,
+          "tested_context": 262144,
+          "groups": [
+            {
+              "id": "target-shards",
+              "repo": "hyukudan/Qwen3.8-Flash-Next-GGUF-mirror",
+              "revision": "b056e49fcdf2f3251f956c8a89512397e2d2470d",
+              "directory": "qwen-flash-next-source",
+              "files": [
+                {
+                  "path": "UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf",
+                  "size_bytes": 10946624
+                },
+                {
+                  "path": "UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00002-of-00004.gguf",
+                  "size_bytes": 49859583136
+                },
+                {
+                  "path": "UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00003-of-00004.gguf",
+                  "size_bytes": 49376141504
+                },
+                {
+                  "path": "UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00004-of-00004.gguf",
+                  "size_bytes": 12087983520
+                }
+              ],
+              "satisfied_by": "main"
+            },
+            {
+              "id": "qwen-distillg",
+              "repo": "hyukudan/Qwen3.8-Flash-Next-MTP-distillG-Q8_0",
+              "revision": "1233b2ca95ed5d6f927a3573c3ce5838e52a33c7",
+              "directory": "qwen-flash-next-distillG-1233b2ca95ed",
+              "files": [
+                {
+                  "path": "LICENSE",
+                  "size_bytes": 3235
+                },
+                {
+                  "path": "README.md",
+                  "size_bytes": 6090
+                },
+                {
+                  "path": "SHA256SUMS",
+                  "size_bytes": 189
+                },
+                {
+                  "path": "mtp-Qwen3.8-Flash-Next-shared-distillG-Q8_0.gguf",
+                  "size_bytes": 2786568256
+                }
+              ],
+              "satisfied_by": "draft"
+            }
+          ],
+          "assets": {
+            "main": {
+              "path": "qwen-flash-next-canonical/Qwen3.8-Flash-Next-UD-Q4_K_XL.gguf",
+              "directory": false,
+              "files": [
+                {
+                  "path": "Qwen3.8-Flash-Next-UD-Q4_K_XL.gguf",
+                  "size_bytes": 111334654400
+                }
+              ]
+            },
+            "draft": {
+              "path": "qwen-flash-next-distillG-1233b2ca95ed/mtp-Qwen3.8-Flash-Next-shared-distillG-Q8_0.gguf",
+              "directory": false,
+              "files": [
+                {
+                  "path": "mtp-Qwen3.8-Flash-Next-shared-distillG-Q8_0.gguf",
+                  "size_bytes": 2786568256
+                }
+              ]
+            }
+          },
+          "serving_context": 8192
         }
       ]
     }

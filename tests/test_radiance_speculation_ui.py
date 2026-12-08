@@ -401,3 +401,28 @@ def test_install_user_service_writes_unit_config_and_private_key_then_enables_it
                     ['systemctl', '--user', 'enable', 'radiance-cockpit.service'],
                     ['systemctl', '--user', 'restart', 'radiance-cockpit.service']]
     asyncio.run(check())
+
+
+def test_fleets_are_offered_only_on_the_platform_their_models_run_on():
+    from types import SimpleNamespace
+    from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
+    save_backend_settings('radiance', {'layout': load_fleets()[0].id})
+    class TestApp(App):
+        active_platform_id = 'strix-halo'
+        toolbox_catalog = load_toolbox_catalog()
+        def compose(self):
+            yield RadianceServerPanel(id='panel')
+    async def check():
+        module = 'ai_toolbox_cockpit.backends.radiance.server'
+        with patch(module + '.detect_container_engines', return_value=[SimpleNamespace(value='podman')]):
+            app = TestApp()
+            async with app.run_test(size=(140, 60)) as pilot:
+                await pilot.pause()
+                layout = app.query_one('#radiance-layout', SearchableSelect)
+                assert [value for _, value in layout._options] == ['single'] and layout.value == 'single'
+                assert app.query_one('#radiance-model-row').display
+                panel = app.query_one('#panel', RadianceServerPanel)
+                panel.set_platform('r9700')
+                await pilot.pause()
+                assert len(layout._options) == 1 + len(load_fleets())
+    asyncio.run(check())

@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 from typing import Any
 
 
-BACKEND_IDS = frozenset({"maya", "llama_cpp", "vllm", "comfyui", "ds4", "gufo", "halogen", "r9v", "radiance", "strata", "affinity", "hipfire"})
+BACKEND_IDS = frozenset({"loom", "maya", "llama_cpp", "vllm", "comfyui", "ds4", "gufo", "halogen", "r9v", "radiance", "strata", "affinity", "hipfire", "strix"})
 FEATURE_STATES = frozenset({"supported", "experimental", "unavailable"})
 FEATURE_IDS = frozenset({"interactive", "models", "server"})
 CHANNELS = frozenset({"stable", "development", "experimental"})
@@ -12,6 +12,8 @@ MATURITY_STATES = frozenset({"stable", "experimental"})
 LLAMA_KV_CACHE_TYPES = frozenset({"default", "f16", "q8_0", "q5_1", "q5_0", "q4_1", "q4_0"})
 LLAMA_LOAD_MODES = frozenset({"none", "mmap", "dio"})
 MODEL_KINDS = {
+    "strix": "strix_native_bundle",
+    "loom": "loom_package",
     "maya": "maya_native_pack",
     "hipfire": "hipfire_mq2r",
     "affinity": "affinity_native",
@@ -45,9 +47,46 @@ def _required_string_list(data: dict, key: str, context: str) -> list[str]:
     return value
 
 
+def _validate_llama_download_bundles(data: dict, context: str) -> None:
+    if "download_bundles" not in data:
+        return
+    bundles = data["download_bundles"]
+    if not isinstance(bundles, dict) or not bundles:
+        raise CatalogError(f"{context}.download_bundles must be a non-empty object")
+    for name, files in bundles.items():
+        if not isinstance(name, str) or not name.strip() or not isinstance(files, list) or not files:
+            raise CatalogError(f"{context}.download_bundles needs named, non-empty file lists")
+        seen = set()
+        for file in files:
+            if not isinstance(file, dict):
+                raise CatalogError(f"{context}.download_bundles files must be objects")
+            path = _required_string(file, "path", context)
+            if (PurePosixPath(path).is_absolute() or ".." in path.split("/") or "\\" in path
+                    or path.startswith("-") or any(char in path for char in "*?[]") or path in seen):
+                raise CatalogError(f"{context}.download_bundles has an invalid or duplicate exact path")
+            if not path.endswith((".gguf", ".gguf_file")):
+                raise CatalogError(f"{context}.download_bundles paths must be GGUF files")
+            if type(file.get("size_bytes")) is not int or file["size_bytes"] <= 0:
+                raise CatalogError(f"{context}.download_bundles.size_bytes must be a positive integer")
+            seen.add(path)
+
+
 def _validate_model_entry(backend_id: str, entry: dict[str, Any], context: str) -> None:
     _required_string(entry, "name", context)
-    if backend_id == "maya":
+    if backend_id == "strix":
+        from ai_toolbox_cockpit.backends.strix.model_manager import StrixModel
+        try:
+            StrixModel.from_entry(entry)
+        except (KeyError, TypeError, ValueError) as error:
+            raise CatalogError(f"{context}: {error}") from error
+        return
+    if backend_id == "loom":
+        from ai_toolbox_cockpit.backends.loom.model_manager import LoomModel
+        try:
+            LoomModel.from_entry(entry)
+        except (KeyError, TypeError, ValueError) as error:
+            raise CatalogError(f"{context}: {error}") from error
+    elif backend_id == "maya":
         from ai_toolbox_cockpit.backends.maya.model_manager import MayaModel
         try:
             MayaModel.from_entry(entry)
@@ -79,6 +118,7 @@ def _validate_model_entry(backend_id: str, entry: dict[str, Any], context: str) 
             raise CatalogError(f"{context}: {error}") from error
     elif backend_id == "llama_cpp":
         _required_string(entry, "repo", context)
+        _validate_llama_download_bundles(entry, context)
         profiles = entry.get("inference_profiles", {})
         if not isinstance(profiles, dict):
             raise CatalogError(f"{context}.inference_profiles must be an object")
@@ -102,8 +142,23 @@ def _validate_model_entry(backend_id: str, entry: dict[str, Any], context: str) 
                 raise CatalogError(f"{download_context} must be an object")
             for key in ("name", "repo", "role", "recommended_filename", "description"):
                 _required_string(download, key, download_context)
-            if download["role"] not in {"mtp", "vision_projector", "dspark"}:
+            if download["role"] not in {"mtp", "vision_projector", "dspark", "engram"}:
                 raise CatalogError(f"{download_context}.role is unsupported")
+            _validate_llama_download_bundles(download, download_context)
+        engram = entry.get("engram")
+        if engram is not None:
+            if not isinstance(engram, dict):
+                raise CatalogError(f"{context}.engram must be an object")
+            _required_string_list(engram, "patterns", f"{context}.engram")
+            if "required" in engram and not isinstance(engram["required"], bool):
+                raise CatalogError(f"{context}.engram.required must be boolean")
+            if "size_bytes" in engram and (type(engram["size_bytes"]) is not int or engram["size_bytes"] <= 0):
+                raise CatalogError(f"{context}.engram.size_bytes must be a positive integer")
+            if "replaceable_last_shards" in engram:
+                for name in _required_string_list(engram, "replaceable_last_shards", f"{context}.engram"):
+                    match = re.fullmatch(r".+-(\d{5})-of-(\d{5})\.gguf", name)
+                    if not match or int(match[1]) <= 1 or match[1] != match[2]:
+                        raise CatalogError(f"{context}.engram may replace only an explicitly named final shard")
         for toolbox_id, defaults in [(None, server_defaults), *toolbox_defaults.items()]:
             defaults_context = f"{context}.server_defaults" if toolbox_id is None else f"{context}.toolbox_defaults.{toolbox_id}"
             if toolbox_id is not None and (not isinstance(toolbox_id, str) or not toolbox_id.strip()):
@@ -286,9 +341,11 @@ def _validate_model_entry(backend_id: str, entry: dict[str, Any], context: str) 
             raise CatalogError(f"{context}.size_gb must be positive")
     elif backend_id == "gufo":
         modality = entry.get("modality", "llm")
-        if modality not in {"llm", "tts"}:
-            raise CatalogError(f"{context}.modality must be llm or tts")
-        if modality == "tts" and (entry.get("speculation") or entry.get("vision")):
+        if modality not in {"llm", "tts", "asr"}:
+            raise CatalogError(f"{context}.modality must be llm, tts or asr")
+        if entry.get("speech_device", "gpu") not in {"gpu", "npu"}:
+            raise CatalogError(f"{context}.speech_device must be gpu or npu")
+        if modality in {"tts", "asr"} and (entry.get("speculation") or entry.get("vision")):
             raise CatalogError(f"{context}: speech profiles cannot use LLM sidecars")
         for key in (
             "repo", "revision", "family", "quant", "directory",
@@ -303,6 +360,24 @@ def _validate_model_entry(backend_id: str, entry: dict[str, Any], context: str) 
         context_size = entry.get("context_size")
         if not isinstance(context_size, int) or context_size <= 0:
             raise CatalogError(f"{context}.context_size must be a positive integer")
+        pin = entry.get("image_pin")
+        if pin is not None:
+            if not isinstance(pin, dict) or set(pin) != {"toolbox_image", "image"}:
+                raise CatalogError(f"{context}.image_pin requires toolbox_image and image")
+            base = _required_string(pin, "toolbox_image", context)
+            image = _required_string(pin, "image", context)
+            repository = base.rsplit(":", 1)[0]
+            if not re.fullmatch(re.escape(repository) + r"@sha256:[0-9a-f]{64}", image):
+                raise CatalogError(f"{context}.image_pin must pin the selected image repository")
+        sampling = entry.get("sampling_defaults", {})
+        if not isinstance(sampling, dict) or set(sampling).difference({"temperature", "top_p", "top_k", "min_p", "repeat_penalty", "presence_penalty", "frequency_penalty", "preserve_thinking"}):
+            raise CatalogError(f"{context}.sampling_defaults has unsupported controls")
+        for key, value in sampling.items():
+            if key == "preserve_thinking":
+                if value not in {"on", "off"}:
+                    raise CatalogError(f"{context}.sampling_defaults.preserve_thinking must be on or off")
+            elif type(value) not in {int, float}:
+                raise CatalogError(f"{context}.sampling_defaults values must be numeric")
         defaults = entry.get("server_defaults", {})
         if not isinstance(defaults, dict) or set(defaults).difference({"max_tokens"}):
             raise CatalogError(f"{context}.server_defaults supports max_tokens only")
@@ -354,31 +429,40 @@ def _validate_model_entry(backend_id: str, entry: dict[str, Any], context: str) 
         if speculation is not None:
             if not isinstance(speculation, dict):
                 raise CatalogError(f"{context}.speculation must be an object")
-            for key in ("mode", "repo", "revision", "path"):
-                _required_string(speculation, key, f"{context}.speculation")
-            if speculation["mode"] not in {"mtp", "dflash2", "dspark"}:
-                raise CatalogError(f"{context}.speculation.mode is unsupported")
-            if not re.fullmatch(r"[0-9a-f]{40}", speculation["revision"]):
-                raise CatalogError(f"{context}.speculation.revision must pin a full commit SHA")
-            sidecar_path = speculation["path"]
-            if (PurePosixPath(sidecar_path).is_absolute() or ".." in sidecar_path.split("/")
-                    or "\\" in sidecar_path or sidecar_path.startswith("-")):
-                raise CatalogError(f"{context}.speculation.path is invalid")
-            sidecar_directory = speculation.get("directory")
-            if sidecar_directory is not None:
-                sidecar_directory = _required_string(
-                    speculation, "directory", f"{context}.speculation"
-                )
-                directory_path = PurePosixPath(sidecar_directory)
-                if (directory_path.is_absolute() or ".." in directory_path.parts
-                        or "\\" in sidecar_directory or sidecar_directory.startswith("-")):
-                    raise CatalogError(f"{context}.speculation.directory is invalid")
-            size = speculation.get("size_bytes")
-            if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
-                raise CatalogError(f"{context}.speculation.size_bytes must be a positive integer")
-            digest = speculation.get("sha256")
-            if digest is not None and not re.fullmatch(r"[0-9a-f]{64}", str(digest)):
-                raise CatalogError(f"{context}.speculation.sha256 must be a SHA256 digest")
+            embedded = speculation.get("embedded", False)
+            if type(embedded) is not bool:
+                raise CatalogError(f"{context}.speculation.embedded must be boolean")
+            if embedded:
+                if speculation.get("mode") != "mtp":
+                    raise CatalogError(f"{context}.speculation.embedded requires MTP")
+                if set(speculation).difference({"mode", "embedded", "draft_tokens"}):
+                    raise CatalogError(f"{context}.speculation.embedded has no sidecar fields")
+            else:
+                for key in ("mode", "repo", "revision", "path"):
+                    _required_string(speculation, key, f"{context}.speculation")
+                if speculation["mode"] not in {"mtp", "dflash2", "dspark"}:
+                    raise CatalogError(f"{context}.speculation.mode is unsupported")
+                if not re.fullmatch(r"[0-9a-f]{40}", speculation["revision"]):
+                    raise CatalogError(f"{context}.speculation.revision must pin a full commit SHA")
+                sidecar_path = speculation["path"]
+                if (PurePosixPath(sidecar_path).is_absolute() or ".." in sidecar_path.split("/")
+                        or "\\" in sidecar_path or sidecar_path.startswith("-")):
+                    raise CatalogError(f"{context}.speculation.path is invalid")
+                sidecar_directory = speculation.get("directory")
+                if sidecar_directory is not None:
+                    sidecar_directory = _required_string(
+                        speculation, "directory", f"{context}.speculation"
+                    )
+                    directory_path = PurePosixPath(sidecar_directory)
+                    if (directory_path.is_absolute() or ".." in directory_path.parts
+                            or "\\" in sidecar_directory or sidecar_directory.startswith("-")):
+                        raise CatalogError(f"{context}.speculation.directory is invalid")
+                size = speculation.get("size_bytes")
+                if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+                    raise CatalogError(f"{context}.speculation.size_bytes must be a positive integer")
+                digest = speculation.get("sha256")
+                if digest is not None and not re.fullmatch(r"[0-9a-f]{64}", str(digest)):
+                    raise CatalogError(f"{context}.speculation.sha256 must be a SHA256 digest")
             draft_tokens = speculation.get("draft_tokens")
             mode = speculation["mode"]
             if mode == "dflash2" or (mode == "mtp" and "draft_tokens" in speculation):
@@ -791,7 +875,7 @@ class ToolboxCatalog:
             if not isinstance(local_image, bool) or (local_image and not image.startswith("localhost/")):
                 raise CatalogError(f"{context}.backend_config.local_image must be boolean and local images must use a localhost/ reference")
             preparation = backend_config.get("checkpoint_preparation")
-            if preparation is not None and (backend != "vllm" or preparation != "ggz14-mtp-fp8"):
+            if preparation is not None and (backend != "vllm" or preparation not in {"ggz14-mtp-fp8", "vllm-amd-deepseek-native"}):
                 raise CatalogError(f"{context}.checkpoint_preparation is unsupported")
             selector = backend_config.get("engine_selector")
             if selector is not None:

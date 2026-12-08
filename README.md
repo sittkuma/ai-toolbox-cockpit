@@ -11,10 +11,13 @@ Choose the hardware platform once, then use one cockpit to:
 - install, update, enter, and delete compatible Toolbx/Distrobox containers;
 - manage llama.cpp, DS4, and Gufo GGUF files, R9V model packages, Halogen HGN bundles, Strata native packs, and Radiance containers;
 - inspect vLLM Hugging Face repositories and cache state;
+- download Loom's Inkling 2 Mini Q4 XL package and launch its native chat server with Disabled or DSpark speculative decoding;
 - open ComfyUI's workflow-aware model manager;
-- configure and launch llama.cpp, DS4, Gufo, R9V, vLLM, ComfyUI, Halogen Flash, Strata, or Radiance servers.
+- configure and launch llama.cpp, DS4, Gufo, Loom, R9V, vLLM, ComfyUI, Halogen Flash, Strata, or Radiance servers.
 
 The cockpit does not pretend these backends are interchangeable. Each backend owns its model semantics, server form, validation, and command builder. Shared container behavior lives in one runtime layer.
+
+Ciru's Qwen4-35B-A3B MASTERCLASS package is available under **Models → Loom**. Its Strix Halo profile selects the custom G4 weights, Q8 PLE, BF16 vision projector and MTP3, with eight serving rows, elastic backing and a 110 GB memory budget. The profile configures 1,048,576 tokens. The native test processed 1,046,574 uncached input tokens and generated 256. Chat clients can request high thinking with `reasoning_effort: "high"`.
 
 ## Install
 
@@ -55,6 +58,12 @@ cd ai-toolbox-cockpit
 pipx install --editable .
 ```
 
+## AMD two-node USB4
+
+The [vLLM-AMD USB4 guide](https://github.com/kyuz0/amd-strix-halo-vllm-toolboxes/blob/main/docs/VLLM_AMD_USB4.md) covers the published toolbox image, native DeepSeek, full REAP25, Qwen3.8 Flash Next FP8 and GLM5.3 Flash NVFP4 preparation, pinned Engram/drafter downloads and two-node DSpark/MTP controls for two 192 GB gfx1151 systems.
+
+The [Strix Halo Engine Lab guide](https://github.com/kyuz0/amd-strix-halo-toolboxes/blob/main/docs/STRIX_HALO_ENGINE_LAB.md) covers its pullable ROCm 10.1 toolbox, pinned DeepSeek Q2/U6/Trellis/DSpark assets for a Gorgon USB4 pair, and Qwen3.8 Flash Next GGUF/distillG MTP preparation and single-node serving. The experimental profiles use tested context defaults of 1M for DeepSeek and 262K for Qwen, with editable context and native concurrency/speculation controls.
+
 ## Intel B70 Qwen3.8 profiles
 
 The [Intel B70 guide](docs/INTEL_B70.md) covers Qwen3.8 27B on one or two 32 GB cards and Flash Next on two cards. Cockpit provides named upstream vLLM, Intel Scaler, Trellis and Optimization Lab engines, the Vulkan/SYCL llama.cpp profiles, a patched Flash Next image, and Strata downloads/native preparation. Select the matching model and MTP configuration in Models and Server Mode.
@@ -75,7 +84,23 @@ Update the llama.cpp ROCm 10.0 or Gufo toolbox from **Toolboxes**, then choose t
 
 In **Server Mode**, select that model with llama.cpp ROCm 10.0 or Gufo. llama.cpp defaults to 262,144 tokens and the **Thinking (Effort: High)** profile. Gufo defaults to 1,048,576 tokens, **High** thinking effort, and **DSpark** when its sidecar is ready; choose **Disabled** for baseline decoding. Gufo's **Maximum output** defaults to `-1` (until EOS or the context is full). Both profiles use temperature 1 without sampling truncation. Context and output settings remain editable. In llama.cpp, choose **DSpark** under **Speculative decoding → Method** to enable it; **Disabled** keeps baseline decoding. DSpark uses three draft tokens by default, with editable draft count and GPU placement. An older same-named drafter is incompatible; use the pinned Models download.
 
+## Qwen4 on Strix Halo
+
+In llama.cpp **Models**, choose **Qwen4-35B-A3B** with UD-Q4_K_XL + Q8_0 Engram (46.48 GB combined) or the UD-Q8_K_XL stock pair (62.29 GB combined). The pinned download bundles include both required files. Q4 uses the **Engram table** selector; Q8 loads its original second shard automatically.
+
+In **Server Mode**, select the matching Qwen4 profile under **llama-rocm-10.0**. Both profiles use high thinking effort, a 68,096-token context, F16 KV cache and batch/ubatch 2,048. **Speculative decoding → Method** defaults to **MTP** with two draft tokens; choose **Disabled** for baseline decoding. Context remains editable.
+
 ## Runtime requirements
+
+### Standalone Loom on Strix Halo
+
+Select **Loom** in Toolboxes, Models or Server Mode. The `rocm-10.0-loom` image uses the official Loom release and provides text inference for Inkling 2 Mini Q4 XL. Models downloads the revision-pinned Loom program package plus the matching Q4 target and Q8 DSpark drafter; complete local GGUFs are reused. The package is separate from the weights and requires both companions.
+
+The Inkling profile defaults to one active request, native adaptive DSpark and elastic memory backing. **Speculative decoding → Method** offers **DSpark** and **Disabled**; **Draft tokens** can retain Auto or use an explicit count. Context defaults to 1,048,576 and remains editable without an upper clamp. Chat clients can set temperature and `reasoning_effort`; the model's native default is high reasoning, with a 64-candidate sampling cap. The chat API is `/v1/chat/completions` and the dashboard is `/dashboard/` on the selected port. This is the standalone Loom server; `hrx-staging` remains a separate llama.cpp toolbox.
+
+On the tested Ryzen AI Max+ 395 with 128 GB RAM, both decoding modes served 1,048,026 input tokens plus 166 output tokens within the configured 1,048,576-token window.
+
+Qwen4-35B-A3B uses its pinned author package, Q4_K_M backbone, Q5_0 Engram table, MTP weights and BF16 image encoder. **Image input** supports text and images. **Speculative decoding** defaults to **MTP** with two draft tokens; **Disabled** remains available. The current Qwen4 package uses Q8_0 MTP weights with two draft tokens, elastic backing, active GPU completion waiting and an 83 GB serving budget. Context defaults to 1,048,576 and remains editable; the native check exercised 1,046,574 input plus 256 output tokens. The separately labelled 128K/MTP3 package remains available.
 
 AI Toolbox Cockpit supports either of these interactive-container combinations:
 
@@ -121,6 +146,8 @@ Every server endpoint has its own source file and pure command builder under `ai
 | ComfyUI | Model/input/output/user paths, host/port, BF16 VAE, GPU-only mode, mmap/smart-memory behavior, and cache mode |
 | Gufo (experimental; Strix Halo only) | Revision-pinned Inkling 2 Mini Q4XL with DSpark, Qwen3.8 Flash Next Q4, Qwen3.8 Flash Next Uncensored Q4 Mix (text), Qwen3.8 27B Q4, and DeepSeek V4 Flash 0731 GGUF bundles. The standard Flash Next and 27B bundles offer optional BF16 vision projectors. MTP, DFlash2 or DSpark is selected by default when the matching sidecar is ready. Controls include context, concurrent requests, output limit, thinking effort (High by default), per-client queue limit, and localhost binding. |
 | Maya (experimental; Strix Halo only) | Pinned GLM-5.3-Flash Maya-S24 and DeepSeek-V4.1-Flash-1017 Maya-S downloads, native preparation, Disabled, MTP or DSpark speculative decoding, context and localhost binding. See the [Maya guide](docs/MAYA.md). |
+| Loom (experimental; Strix Halo only) | Pinned Inkling 2 Mini Q4 XL program package and weights, native chat API and dashboard, Disabled or adaptive DSpark, editable draft depth, context, memory backing and localhost binding. |
+| Radiance (experimental; R9700 and Strix Halo) | Pinned native .rad downloads, GPU serving profiles, context, concurrent requests, thinking effort and Disabled or DFlash2 speculative decoding. Qwen4 uses native 1M context and High thinking by default. |
 | Halogen Flash (Strix Halo only) | Qwen3.8-Flash-Next W4B quality/speed bundle, model directory, image/engine, host/port, native request context, KV pool positions, concurrency, and prompt cache |
 
 The vLLM catalog imports the toolbox's model launch recipe rather than replacing it with generic defaults. Model-specific environment variables, parser flags, valid tensor-parallel sizes, eager mode, context, and locked attention implementations are applied by the command builder. DeepSeek V4, for example, keeps its model-specific sparse MLA path and does not receive a generic `--attention-backend` flag.
@@ -129,7 +156,9 @@ On R9700, install the rolling GGZ14, native-vLLM FP8 or current R9V channel from
 
 **Server Mode → Inference engine** and **Models → Inference engine** list llama.cpp, GGZ14, Radiance, vLLM TheRock, tcclaviger and R9V directly on R9700. Each named engine shows its compatible curated weights and preparation controls. llama.cpp Models defaults to the tested Unsloth Qwen3.8 27B UD-Q4_K_XL and Flash Next UD-Q2_K_XL repositories; the GGUF picker marks and prioritizes the measured quantization, including complete shard sets. Choose **All curated repositories** for other models. The **Model Manager** button on a selected toolbox opens its matching Models view.
 
-Toolboxes lists engine installations. GGZ14 has one entry: use **Server Mode → GPU build** to choose one card (RX9) or two cards (RX6). The matching rolling image and launch settings are selected together. Use **Download / Update build** for that channel; a missing image also downloads on first server launch. For llama.cpp, choose **ROCm 10.0** or **Vulkan RADV**, then use **Server Mode → Model / GPU profile** for the measured Qwen 27B single/dual-card, F16/Q8 KV, or Flash Next disk-PLE settings. These profiles share the installed engine image. Radiance has two toolbox entries: the ROCm 10.1 toolbox and the official Radiance 2.4.1 server image. Its Flash Next serving profiles select native 262K or single-user 1M context and the matching cache allocation, and its Qwen3.8-27B IQ8R and MiniCPM5-2B IQ8R profiles use two GPUs. Existing containers and model files are preserved when upgrading.
+Toolboxes lists engine installations. GGZ14 has one entry: use **Server Mode → GPU build** to choose one card (RX9) or two cards (RX6). The matching rolling image and launch settings are selected together. Use **Download / Update build** for that channel; a missing image also downloads on first server launch. For llama.cpp, choose **ROCm 10.0** or **Vulkan RADV**, then use **Server Mode → Model / GPU profile** for the measured Qwen 27B single/dual-card, F16/Q8 KV, or Flash Next disk-PLE settings. These profiles share the installed engine image. Radiance has a toolbox for each supported architecture, and on R9700 also the official Radiance 2.4.1 server image; its Flash Next serving profiles select native 262K or single-user 1M context and the matching cache allocation, and its Qwen3.8-27B IQ8R and MiniCPM5-2B IQ8R profiles use two GPUs. Existing containers and model files are preserved when upgrading.
+
+For **Qwen4-35B-A3B**, select **Radiance** on R9700 or a 128 GB Strix Halo, then download the **IQ8R-RTN** model in **Models** (54.2 GiB). R9700 offers one-, two- and four-GPU serving profiles. Strix Halo uses one concurrent request, BF16 KV and an 80 GiB allocation. Both platforms default to native 1,048,576-token context and High thinking. In **Speculative decoding**, choose **DFlash2** with seven draft tokens or **Disabled**; the drafter is included in the model file. Context remains editable above the default.
 
 Server Mode offers everyday C1 and explicit measured server allocations. The benchmark's client concurrency is a separate setting. Use **Discover GPUs** in the selected engine image and enter the intended R9700 indices; enumeration can differ between ROCm and Vulkan. Flash Next keeps PLE on disk, and R9V's 64 GB profile disables the older large-context buttons. Rolling builds can change performance; recorded benchmark results identify the actual measured build.
 
@@ -145,17 +174,18 @@ Server actions are enabled. Starting a server shows its generated command, suspe
 
 ## Model behavior
 
-`models.json` has seven backend-specific sections:
+`models.json` has backend-specific sections:
 
 - `llama_cpp.models`: curated GGUF repositories, inference profiles, MTP metadata, vision projector patterns, and compatibility;
 - `ds4.models`: exact filenames, sizes, repositories, family metadata, and server defaults;
 - `r9v.models`: revision-pinned IQ4_XS/FP8-MTP/Q8-vision package with SHA256 hashes and derived PLE metadata;
 - `halogen.models`: revision-pinned HGN bundles with checkpoint, precision overlay or n-gram table, tokenizer files, optional vision, and expected file sizes;
 - `gufo.models`: revision-pinned GGUF target bundles with exact file sizes, MTP/DFlash2/DSpark sidecars, and optional BF16 Qwen vision projectors;
+- `loom.models`: revision-pinned program packages, Q4 target and DSpark drafter files, expected sizes and model-specific context defaults;
 - `vllm.models`: Hugging Face repository IDs plus the launcher defaults imported from the vLLM toolbox;
 - `comfyui.bundles`: workflow/model families, variant choices, and the toolbox downloader script used by `model_manager`.
 
-The shipped catalog currently contains 35 llama.cpp repositories, 22 DS4 artifacts, five Gufo bundles, one R9V package, six Halogen bundles, 19 vLLM repositories, and 26 ComfyUI bundles.
+The shipped catalog currently contains 35 llama.cpp repositories, 22 DS4 artifacts, five Gufo bundles, three Loom packages, one R9V package, six Halogen bundles, 19 vLLM repositories, and 26 ComfyUI bundles.
 
 llama.cpp, DS4, and Gufo downloads are explicit, confirmed Hugging Face CLI operations. A llama.cpp model can also declare auxiliary downloads, such as a fork-specific MTP sidecar repository, without presenting the sidecar as a standalone main model. The curated R9700 vLLM artifacts have explicit download/repair actions in Models; other vLLM repositories can download from Hub when `vllm serve` resolves them. ComfyUI downloads are delegated to the image's workflow-aware manager because one workflow may require several checkpoints, encoders, VAEs, and LoRAs.
 
@@ -260,7 +290,7 @@ The `toolbox_compatible: false` field in `toolboxes.json` selects the shared ser
 
 | Platform | Current catalog |
 | --- | --- |
-| AMD Strix Halo / gfx1151 | llama.cpp ROCm/Vulkan, vLLM TheRock, ComfyUI, DS4 variants, experimental Gufo ROCm 10.0, and Halogen Flash |
+| AMD Strix Halo / gfx1151 | llama.cpp ROCm/Vulkan, vLLM TheRock, ComfyUI, DS4 variants, experimental Gufo ROCm 10.0, Radiance ROCm 10.1, standalone Loom, and Halogen Flash |
 | AMD Radeon AI PRO R9700 / gfx1201 | llama.cpp ROCm/Vulkan, Radiance ROCm 10.1, vLLM variants, R9V and experimental DS4 gfx1201 |
 | Intel Arc B70 | llama.cpp SYCL and Vulkan |
 | NVIDIA GB10 | [GB10 Toolboxes](https://github.com/kyuz0/gb10-toolboxes): llama.cpp CUDA 13, DS4 CUDA 13, and experimental vLLM CUDA 13 nightly |
@@ -284,7 +314,7 @@ ai_toolbox_cockpit/
     ├── r9v/                   # R9700 server, pinned package and PLE preparation
     ├── halogen/               # Strix Halo server and HGN precision bundles
     ├── gufo/                  # experimental Strix Halo server and pinned GGUF bundles
-    ├── radiance/              # native .rad models and R9700 server profiles
+    ├── radiance/              # native .rad models and R9700/Strix Halo profiles
     ├── vllm/                  # server and HF defaults/cache browser
     └── comfyui/               # server and workflow-bundle/model-manager bridge
 ```
@@ -355,3 +385,16 @@ curl http://127.0.0.1:18081/v1/audio/speech -H 'Content-Type: application/json' 
 ```
 
 VoiceDesign runs as a separate Gufo service from a text model. A client sends the generated text to the speech endpoint. Upstream warns that simultaneous heavy GPU and NPU work can hang some Strix Halo hosts; run their requests sequentially. See [Gufo host setup](https://github.com/gufo-org/gufo/blob/main/docs/install.md).
+
+### Gufo speech to text
+
+In **Models → Gufo**, download **Qwen3-ASR 1.7B — Speech to text**. In **Server Mode → Gufo**, select that profile and choose **GPU** or **NPU** under **Compute device**. The profile defaults to NPU with 1,024 tokens per audio chunk. Both devices use the normal Gufo toolbox and the same revision-pinned BF16 model. NPU requires a working amdxdna driver and read/write access to `/dev/accel/accel0`. The default port is 18082.
+
+Upload a recording to transcribe it:
+
+```bash
+curl http://127.0.0.1:18082/v1/audio/transcriptions \
+  -F file=@speech.wav -F model=qwen3-asr-1.7b -F response_format=json
+```
+
+WAV, FLAC, MP3, Ogg and WebM are supported; M4A/AAC is unsupported. Recordings can be up to 30 minutes, subject to the server upload-size limit (8 MiB by default; adjust with `--max-request-bytes` in Extra Gufo args). Gufo splits long recordings into audio chunks. **Context per audio chunk** controls each chunk's capacity. Add `-F stream=true` for transcript events, or use `/v1/realtime?intent=transcription` for live PCM audio. Decoding is greedy; request temperature must be 0.
