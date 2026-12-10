@@ -51,6 +51,13 @@ class AmdParentPanelTests(IsolatedAsyncioTestCase):
                 self.assertTrue(controls.display)
                 self.assertFalse(panel.query_one("#vllm-standard-limits").display)
                 self.assertFalse(panel.query_one("#vllm-standard-speculation").display)
+                # An old generic model event may arrive during the engine switch.
+                panel._apply_model_policy('vllm-meta-llama-meta-llama-3-1-8b-instruct')
+                self.assertEqual(controls.model_id, 'vllm-amd-deepseek41-flash1017-native')
+                model_select = panel.query_one('#vllm-model', SearchableSelect)
+                with patch.object(panel, '_apply_model_policy') as policy:
+                    panel.model_changed(SearchableSelect.Changed('obsolete-model', model_select))
+                    policy.assert_not_called()
                 controls.query_one("#vllm-amd-context", Input).value = "2097152"
                 panel._apply_model_policy("vllm-amd-deepseek41-flash1017-native")
                 self.assertEqual(controls.query_one("#vllm-amd-context", Input).value, "2097152")
@@ -59,8 +66,9 @@ class AmdParentPanelTests(IsolatedAsyncioTestCase):
                 panel.query_one("#vllm-local-model", Input).value = "/prepared"
                 # A stale generic cache-reset selection must not affect this engine.
                 panel.query_one("#vllm-reset-caches", CockpitCheckbox).value = True
-                argv = ["podman", "run", "--max-model-len", "2097152"]
-                with patch("ai_toolbox_cockpit.backends.vllm.amd_readiness.validate_amd_node") as node, patch("ai_toolbox_cockpit.backends.vllm.amd_readiness.validate_amd_checkpoint") as checkpoint, patch("ai_toolbox_cockpit.backends.vllm.amd.build_amd_server_cmd", return_value=argv) as build, patch("ai_toolbox_cockpit.backends.vllm.server.checkpoint_ready", side_effect=AssertionError("generic readiness")), patch("ai_toolbox_cockpit.backends.vllm.server.run_amd_server") as run, patch.object(app, "suspend", return_value=nullcontext()):
+                devices = tuple(f'/dev/tbstream{i}' for i in range(4))
+                argv = ["podman", "run", *[arg for device in devices for arg in ('--device', device)], "--max-model-len", "2097152"]
+                with patch("ai_toolbox_cockpit.backends.vllm.amd.usb4_devices", return_value=devices), patch("ai_toolbox_cockpit.backends.vllm.amd_readiness.validate_amd_node") as node, patch("ai_toolbox_cockpit.backends.vllm.amd_readiness.validate_amd_checkpoint") as checkpoint, patch("ai_toolbox_cockpit.backends.vllm.amd.build_amd_server_cmd", return_value=argv) as build, patch("ai_toolbox_cockpit.backends.vllm.server.checkpoint_ready", side_effect=AssertionError("generic readiness")), patch("ai_toolbox_cockpit.backends.vllm.server.run_amd_server") as run, patch.object(app, "suspend", return_value=nullcontext()):
                     panel._prepare_start()
                     await pilot.pause()
                     self.assertIsInstance(app.screen, ConfirmModal)
@@ -146,7 +154,7 @@ class AmdControlTests(IsolatedAsyncioTestCase):
                     await pilot.pause()
                     field=controls.query_one("#vllm-amd-image_limit",Input)
                     self.assertTrue(field.parent.display)
-                    self.assertEqual(field.value,"0" if restarted else "32")
+                    self.assertEqual(field.value,"0" if restarted else "128")
                     field.value="0"
                     await pilot.pause()
                     controls.select_model("vllm-amd-deepseek41-flash1017-native")
@@ -232,12 +240,16 @@ class AmdCatalogueUiTests(IsolatedAsyncioTestCase):
     async def test_named_engine_worker_acquisition_survives_restart(self):
         import tempfile
         from ai_toolbox_cockpit.app import AiToolboxCockpitApp
+        from ai_toolbox_cockpit.backends.vllm.amd_discovery import LocalSetup, LanAddress
         from textual.widgets import TabbedContent, Button
         from ai_toolbox_cockpit.backends.vllm.models import VllmModelPanel
-        with tempfile.TemporaryDirectory() as root, patch.dict("os.environ", {"XDG_CONFIG_HOME": root}), patch("ai_toolbox_cockpit.views.toolboxes.ToolboxesView.refresh_installed"), patch("ai_toolbox_cockpit.app.AiToolboxCockpitApp.check_application_update"), patch("ai_toolbox_cockpit.app.available_update", return_value=None), patch("ai_toolbox_cockpit.backends.ds4.server.scan_local_models", return_value=[]):
+        layout={f'{i//2}-2.0/data{i%2}': {'device': f'/dev/tbstream{i}', 'openable': True} for i in range(4)}
+        setup=LocalSetup((LanAddress('eth0','192.0.2.11'),),layout,'Local USB4: 2 links, 4 accessible streams detected.')
+        with tempfile.TemporaryDirectory() as root, patch.dict("os.environ", {"XDG_CONFIG_HOME": root}), patch("ai_toolbox_cockpit.views.toolboxes.ToolboxesView.refresh_installed"), patch("ai_toolbox_cockpit.app.AiToolboxCockpitApp.check_application_update"), patch("ai_toolbox_cockpit.app.available_update", return_value=None), patch("ai_toolbox_cockpit.backends.ds4.server.scan_local_models", return_value=[]), patch('ai_toolbox_cockpit.backends.vllm.amd_server.discover_local_setup',return_value=setup):
             for restart in (False, True):
                 app = AiToolboxCockpitApp()
-                async with app.run_test(size=(160, 50)) as pilot:
+                size = (80, 24) if restart else (100, 40)
+                async with app.run_test(size=size) as pilot:
                     app.query_one("#platform-select", SearchableSelect).value = "strix-halo"
                     app.query_one(TabbedContent).active = "tab-models"
                     app.query_one("#model-backend-select", SearchableSelect).value = "vllm-amd"
@@ -260,6 +272,27 @@ class AmdCatalogueUiTests(IsolatedAsyncioTestCase):
                     self.assertTrue(server.query_one(AmdPairControls).display)
                     self.assertEqual(server.query_one("#vllm-amd-role", SearchableSelect).value, "worker")
                     self.assertEqual(server.query_one("#vllm-model", SearchableSelect).value, "vllm-amd-deepseek41-flash1017-native")
+                    app.set_focus(None)
+                    server.query_one(VerticalScroll).scroll_home(animate=False)
+                    await pilot.pause()
+                    self.assertTrue(app.has_class('compact-amd-server'))
+                    self.assertFalse(app.query_one('#title-banner').display)
+                    fields = [server.query_one(selector).region for selector in (
+                        '#vllm-engine', '#vllm-model', '#vllm-local-model', '#vllm-amd-role',
+                        '#vllm-amd-context', '#vllm-amd-concurrent_requests', '#vllm-amd-speculation',
+                    )]
+                    for previous, current in zip(fields, fields[1:]):
+                        self.assertEqual(current.x, previous.x)
+                        self.assertGreaterEqual(current.y - previous.bottom, 1)
+                    viewport = server.query_one(VerticalScroll)
+                    start = server.query_one('#vllm-start', Button)
+                    viewport.scroll_end(animate=False)
+                    await pilot.pause()
+                    self.assertTrue(viewport.content_region.contains_region(start.region))
+                    app.query_one(TabbedContent).active='tab-models'
+                    await pilot.pause()
+                    self.assertFalse(app.has_class('compact-amd-server'))
+                    self.assertEqual(app.query_one('#title-banner').display, not app.has_class('short-terminal'))
 
 
 class AmdCompactUiTests(IsolatedAsyncioTestCase):

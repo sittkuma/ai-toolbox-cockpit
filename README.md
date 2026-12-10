@@ -60,7 +60,7 @@ pipx install --editable .
 
 ## AMD two-node USB4
 
-The [vLLM-AMD USB4 guide](https://github.com/kyuz0/amd-strix-halo-vllm-toolboxes/blob/main/docs/VLLM_AMD_USB4.md) covers the published toolbox image, native DeepSeek, full REAP25, Qwen3.8 Flash Next FP8 and GLM5.3 Flash NVFP4 preparation, pinned Engram/drafter downloads and two-node DSpark/MTP controls for two 192 GB gfx1151 systems.
+The [Cockpit two-computer setup guide](docs/VLLM_AMD.md) explains LAN detection, automatic USB4 layouts, API-node/worker settings and start order. The [vLLM-AMD USB4 guide](https://github.com/kyuz0/amd-strix-halo-vllm-toolboxes/blob/main/docs/VLLM_AMD_USB4.md) covers the published toolbox image, native DeepSeek, full REAP25, Qwen3.8 Flash Next FP8 and GLM5.3 Flash NVFP4 preparation, pinned Engram/drafter downloads and two-node DSpark/MTP controls for two 192 GB gfx1151 systems.
 
 The [Strix Halo Engine Lab guide](https://github.com/kyuz0/amd-strix-halo-toolboxes/blob/main/docs/STRIX_HALO_ENGINE_LAB.md) covers its pullable ROCm 10.1 toolbox, pinned DeepSeek Q2/U6/Trellis/DSpark assets for a Gorgon USB4 pair, and Qwen3.8 Flash Next GGUF/distillG MTP preparation and single-node serving. The experimental profiles use tested context defaults of 1M for DeepSeek and 262K for Qwen, with editable context and native concurrency/speculation controls.
 
@@ -371,6 +371,27 @@ python -m pip wheel --no-deps --no-build-isolation . --wheel-dir dist
 
 Command tests cover toolbox operations and representative llama.cpp, DS4, Gufo, vLLM, and ComfyUI launch construction. The Textual smoke test mocks container inspection and the update network call.
 
+
+### Gufo NPU host setup
+
+Cockpit's NPU speech profiles request an 8 GiB locked-memory (`memlock`) limit.
+For rootless Podman, the login running Cockpit must allow at least that amount.
+[Gufo's host setup](https://github.com/gufo-org/gufo/blob/main/docs/install.md#memory-settings)
+recommends unlimited locked memory. Configure it for your account on the machine
+running Cockpit:
+
+```sh
+printf '%s - memlock unlimited\n' "$(id -un)" | sudo tee /etc/security/limits.d/90-gufo-memlock.conf
+```
+
+This user-specific setting survives reboots and applies to new PAM login sessions,
+such as a fresh SSH login. Disconnect and reconnect, then check `ulimit -Hl` before
+starting Cockpit: it should report `unlimited` or at least `8388608` KiB. Existing
+Cockpit processes, shells and tmux sessions retain their previous limits. For a
+systemd system service, set `LimitMEMLOCK=infinity` on that service. A systemd
+user service also needs its user manager to permit the higher hard limit; see
+[systemd resource limits](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#LimitCPU=).
+Increasing the limit does not reserve that amount of RAM.
 
 ### Gufo NPU speech
 
