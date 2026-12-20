@@ -179,6 +179,16 @@ class RadianceServerPanel(BackendServerPanel):
         layout.set_options([('Single model', 'single'), *((fleet.name, fleet.id) for fleet in fleets)])
         layout.value = current if current in {fleet.id for fleet in fleets} else 'single'
 
+    def _selected_image(self):
+        toolboxes = getattr(self.app.toolbox_catalog, 'toolboxes', {})
+        return toolboxes.get(self.query_one('#radiance-image', SearchableSelect).value)
+
+    def _native_launch(self, model, image=None) -> bool:
+        """Whether this model starts from a mounted native configuration on the selected image."""
+        image = image if image is not None else self._selected_image()
+        shell = image.toolbox_compatible if image is not None else True
+        return model.config_format == 'native-yaml' or (model.config_format == 'yaml' and not shell)
+
     def _selected_fleet(self):
         value = self.query_one('#radiance-layout', SearchableSelect).value
         return next((fleet for fleet in self._platform_fleets() if fleet.id == value), None)
@@ -206,9 +216,14 @@ class RadianceServerPanel(BackendServerPanel):
         elif model_id:
             model = get_model(model_id)
             self.query_one('#radiance-scaling-row').display = model.config_format == 'yaml'
-            self.query_one('#radiance-apikey-row').display = model.config_format == 'native-yaml'
+            self.query_one('#radiance-apikey-row').display = self._native_launch(model)
             profile_summary = self.query_one('#radiance-profile-summary', Static)
             profile_summary.display = bool(str(profile_summary.render()).strip())
+
+    @on(SearchableSelect.Changed, '#radiance-image')
+    def image_changed(self):
+        if self.is_mounted:
+            self._sync_layout()
 
     @on(SearchableSelect.Changed, '#radiance-layout')
     def layout_changed(self):
@@ -482,7 +497,7 @@ class RadianceServerPanel(BackendServerPanel):
                     raise ValueError('Draft tokens must be auto or an integer between 1 and 16.'
                                      if model.draft_tokens == 'auto' else
                                      'Draft tokens must be an integer between 1 and 16.') from None
-        api_key_env = self._api_key_env(selections['apikey']) if model.config_format == 'native-yaml' else None
+        api_key_env = self._api_key_env(selections['apikey']) if self._native_launch(model, image) else None
         if model.toolbox_ids and image.id not in model.toolbox_ids:
             raise ValueError('Select a matching Radiance toolbox for this model.')
         path = resolved_path(model, Path(values['directory']).expanduser().resolve())
@@ -499,7 +514,8 @@ class RadianceServerPanel(BackendServerPanel):
             draft_tokens=draft_tokens,
             vision_enabled=selections['vision'] == 'enabled',
             thinking_effort=selections['thinking'] if model.task == 'chat' else 'auto',
-            api_key_env=api_key_env, config_file=config_file, container_name=container_name)
+            api_key_env=api_key_env, config_file=config_file, container_name=container_name,
+            shell_available=image.toolbox_compatible)
         self._pending_settings = {**values, **selections, 'vision_model_id': model.id,
                                   'draft_tokens': self.query_one('#radiance-draft-tokens', Input).value,
                                   'models_dir': str(Path(values['directory']).expanduser().resolve())}

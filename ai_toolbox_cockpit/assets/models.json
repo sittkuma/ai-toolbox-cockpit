@@ -6733,6 +6733,45 @@
               "description": "Requests go to /v1/rerank."
             }
           ]
+        },
+        {
+          "id": "radiance-muse-glimmer-1-5-30b-iq8r-dc1fe61c",
+          "name": "Muse Glimmer 1.5 30B IQ8R",
+          "repo": "Danielkgr/Muse-Glimmer-1.5-30B-IQ8R-Radiance",
+          "revision": "dc1fe61cf34d65a9d997602ff489d0d9d219d5a1",
+          "directory": "muse-glimmer-1.5-30b-iq8r-dc1fe61c",
+          "filename": "Muse-Glimmer-1.5-30B-IQ8R.rad",
+          "size_bytes": 36547170304,
+          "family": "muse_glimmer_1_5",
+          "speculation": "dflash2",
+          "draft_tokens": 15,
+          "context_size": 262144,
+          "tensor_parallel": 2,
+          "vision": true,
+          "recommended": false,
+          "max_sessions": 16,
+          "default_profile": "tp2-256k",
+          "toolbox_ids": [
+            "r9700-radiance-rocm-10-1"
+          ],
+          "config_format": "native-yaml",
+          "kv_cache_dtype": "i8",
+          "served_model_name": "muse-glimmer-1.5-30b",
+          "serving_profiles": [
+            {
+              "id": "tp2-256k",
+              "name": "2 R9700 GPUs \u00b7 256K",
+              "tensor_parallel": 2,
+              "max_sessions": 16,
+              "default_sessions": 8,
+              "context_size": 262144,
+              "checkpoint_slots": 32,
+              "prefix_cache_mib": 4096,
+              "max_batched_tokens": 2048,
+              "gpu_headroom_mib": 256,
+              "description": "int8 KV cache. Keeps up to 4 GiB of prompt prefixes in host RAM."
+            }
+          ]
         }
       ],
       "config": {

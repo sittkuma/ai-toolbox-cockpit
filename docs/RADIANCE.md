@@ -1,16 +1,17 @@
 # Radiance on R9700
 
-Select **AMD Radeon AI PRO R9700 → Radiance** in Toolboxes and install or update the ROCm 10.1 image. It provides Radiance 2.6 and serves every model and both fleets below. Radiance uses native YAML configuration, which Cockpit generates.
+Select **AMD Radeon AI PRO R9700 → Radiance** in Toolboxes and download or update its image: the official Radiance 2.11.0 server image `docker.io/stilldeadcode/radiance:2.11.0` with ROCm 10.1. It serves every model and both fleets below. The image has no shell, so Cockpit writes each server's Radiance YAML configuration to `~/.config/ai-toolbox-cockpit/radiance/radiance.yaml` and mounts it read-only; the confirmation shows the configuration and the command.
 
 ## Model
 
-Six models are available:
+Seven models are available:
 
 - **Qwen3.8-Flash-Next IQR-V4** on four R9700 GPUs, with exact inter-GPU transport, i8 KV cache and native MTP speculative decoding.
 - **Qwen4-35B-A3B IQ8R** on two R9700 GPUs, with i8 KV cache and DFlash2 speculative decoding. See [Qwen4-35B-A3B IQ8R on two R9700s](#qwen4-35b-a3b-iq8r-on-two-r9700s).
 - **Qwen3.8-27B IQ8R** on two R9700 GPUs, with i8 KV cache and DFlash2 speculative decoding. See [Qwen3.8-27B IQ8R on two R9700s](#qwen38-27b-iq8r-on-two-r9700s).
 - **MiniCPM5-2B IQ8R** on two R9700 GPUs, with i8 KV cache and DSpark speculative decoding. See [MiniCPM5-2B IQ8R on two R9700s](#minicpm5-2b-iq8r-on-two-r9700s).
 - **Qwen3-Embedding-4B** and **Qwen3-Reranker-4B** on one R9700 GPU each. See [Qwen3 embedder and reranker](#qwen3-embedder-and-reranker).
+- **Muse Glimmer 1.5 30B IQ8R** on two R9700 GPUs, with i8 KV cache, DFlash2 speculative decoding and image input. See [Muse Glimmer 1.5 30B IQ8R on two R9700s](#muse-glimmer-15-30b-iq8r-on-two-r9700s).
 
 Server Mode can also run several of these models in one Radiance process. **Served models** offers two fleets that differ only in the always-loaded chat model: [Qwen3.8-27B](#fleet-qwen38-27b-minicpm5-2b-embedder-and-reranker) or [Qwen4-35B-A3B](#fleet-qwen4-35b-a3b-minicpm5-2b-embedder-and-reranker).
 
@@ -22,6 +23,7 @@ Server Mode can also run several of these models in one Radiance process. **Serv
 | [minicpm5-2b-iq8r.rad](https://huggingface.co/StillDeadcode/minicpm5-2b-iq8r) | 3,267,162,112 bytes | `5fdbcc99560829da68659bf4fa6cbf1f356ccfc1` |
 | [Qwen3-Embedding-4B](https://huggingface.co/Qwen/Qwen3-Embedding-4B) checkpoint, 14 files | 8,059,521,975 bytes | `5cf2132abc99cad020ac570b19d031efec650f2b` |
 | [Qwen3-Reranker-4B](https://huggingface.co/Qwen/Qwen3-Reranker-4B) checkpoint, 17 files | 8,059,548,421 bytes | `22e683669bc0f0bd69640a1354a6d0aebcfeede5` |
+| [Muse-Glimmer-1.5-30B-IQ8R.rad](https://huggingface.co/Danielkgr/Muse-Glimmer-1.5-30B-IQ8R-Radiance) | 36,547,170,304 bytes | `dc1fe61cf34d65a9d997602ff489d0d9d219d5a1` |
 
 The `.rad` file includes the tokenizer, draft tensors and vision tower. Model Manager downloads into `~/models/radiance`; **Download / Repair** uses the saved Hugging Face authentication and **Scan Local** checks the complete file size. Acquisition integrity comes from the Hugging Face client. A complete file can also sit directly in the selected models directory.
 
@@ -100,15 +102,15 @@ To launch without Cockpit, save the configuration above as `radiance.yaml`. Remo
 
 ```bash
 MODEL="$HOME/models/radiance/qwen38-27b-iq8r-dflash-c127a341/qwen3.8-27b-iq8r-dflash.rad"
-podman run --rm -it --name radiance-server \
+podman run --rm -it --init --name radiance-server \
   --device /dev/kfd --device /dev/dri --group-add keep-groups \
   --security-opt seccomp=unconfined --security-opt label=disable --userns=keep-id \
   -p 127.0.0.1:18890:18890 \
   -v "$MODEL:/models/qwen3.8-27b-iq8r-dflash.rad:ro" \
-  -v "$PWD/radiance.yaml:/config/radiance.yaml:ro" \
+  -v "$PWD/radiance.yaml:/etc/radiance/radiance.yaml:ro" \
   -e RADIANCE_API_KEY \
-  docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1 \
-  bash -c 'radiance --config /config/radiance.yaml --check && exec radiance --config /config/radiance.yaml'
+  --entrypoint radiance docker.io/stilldeadcode/radiance:2.11.0 \
+  --config /etc/radiance/radiance.yaml
 ```
 
 The API model ID is `qwen3.8-27b`.
@@ -152,7 +154,7 @@ The API model ID is `minicpm5-2b`.
 
 ## Qwen3 embedder and reranker
 
-[Qwen3-Embedding-4B](https://huggingface.co/Qwen/Qwen3-Embedding-4B/blob/5cf2132abc99cad020ac570b19d031efec650f2b/README.md) and [Qwen3-Reranker-4B](https://huggingface.co/Qwen/Qwen3-Reranker-4B/blob/22e683669bc0f0bd69640a1354a6d0aebcfeede5/README.md) are served from their Hugging Face checkpoints; Radiance has no `.rad` conversion for them. **Download / Repair** fetches every file of the pinned revision into its own folder, and **Scan Local** checks each file's size. Radiance supports these models from 2.4.0; the **Radiance** toolbox provides 2.6.
+[Qwen3-Embedding-4B](https://huggingface.co/Qwen/Qwen3-Embedding-4B/blob/5cf2132abc99cad020ac570b19d031efec650f2b/README.md) and [Qwen3-Reranker-4B](https://huggingface.co/Qwen/Qwen3-Reranker-4B/blob/22e683669bc0f0bd69640a1354a6d0aebcfeede5/README.md) are served from their Hugging Face checkpoints; Radiance has no `.rad` conversion for them. **Download / Repair** fetches every file of the pinned revision into its own folder, and **Scan Local** checks each file's size. Radiance supports these models from 2.4.0; the **Radiance** toolbox provides 2.11.0.
 
 | Model | API | Profile | Input tokens | Concurrent requests |
 | --- | --- | --- | ---: | ---: |
@@ -163,9 +165,9 @@ The model owner publishes a 32K context for both. The profiles set `max-num-batc
 
 ## Qwen4-35B-A3B IQ8R on two R9700s
 
-[StillDeadcode's Qwen4-35B-A3B IQ8R + DFlash2 container](https://huggingface.co/StillDeadcode/qwen4-35b-a3b-iq8r-rtn/blob/7e3f4bfd8a54687af4be6066ee30508b51b7e84b/README.md) holds the 256-expert MoE with every trunk linear and routed expert as rotated int8, the RadixArk DFlash2 drafter, the bf16 vision tower and the 19.07 GiB PLE n-gram table. It needs Radiance 2.5.0 or later; the **Radiance** toolbox provides 2.6. Radiance's [Qwen4-35B notes](https://codeberg.org/StillDeadcode/radiance/src/tag/v2.5.0/docs/QWEN4-35B.md) link this container as the pre-built data-free IQ8R export.
+[StillDeadcode's Qwen4-35B-A3B IQ8R + DFlash2 container](https://huggingface.co/StillDeadcode/qwen4-35b-a3b-iq8r-rtn/blob/7e3f4bfd8a54687af4be6066ee30508b51b7e84b/README.md) holds the 256-expert MoE with every trunk linear and routed expert as rotated int8, the RadixArk DFlash2 drafter, the bf16 vision tower and the 19.07 GiB PLE n-gram table. It needs Radiance 2.5.0 or later; the **Radiance** toolbox provides 2.11.0. Radiance's [Qwen4-35B notes](https://codeberg.org/StillDeadcode/radiance/src/tag/v2.5.0/docs/QWEN4-35B.md) link this container as the pre-built data-free IQ8R export.
 
-In Models and Server Mode this entry is **Qwen4-35B-A3B IQ8R-RTN · R9700 low host RAM**. It shares the downloaded file and folder with **Qwen4-35B-A3B IQ8R-RTN · R9700**, which runs on the ROCm 10.1 toolbox with one-, two- and four-GPU profiles at native 1M context; download the file once for both.
+In Models and Server Mode this entry is **Qwen4-35B-A3B IQ8R-RTN · R9700 low host RAM**. It shares the downloaded file and folder with **Qwen4-35B-A3B IQ8R-RTN · R9700**, which offers one-, two- and four-GPU profiles at native 1M context; download the file once for both.
 
 | Profile | Context tokens | Concurrent requests | Placement |
 | --- | ---: | ---: | --- |
@@ -176,6 +178,22 @@ Qwen publishes a native context of 1,048,576 tokens for [Qwen4-35B-A3B](https://
 Only 10 of the 40 layers keep a full-attention KV cache, with two KV heads. Estimated from the model configuration rather than measured: one 512K sequence needs about 2.7 GiB per card with the i8 cache, including the sparse-attention index, and the model's weights, drafter and vision tower about 17.6 GiB per card. Reading the n-gram table from disk keeps it out of host RAM; keep the model file on an NVMe drive.
 
 The API model ID is `qwen4-35b-a3b`.
+
+## Muse Glimmer 1.5 30B IQ8R on two R9700s
+
+[Danielkgr's Muse Glimmer 1.5 30B IQ8R container](https://huggingface.co/Danielkgr/Muse-Glimmer-1.5-30B-IQ8R-Radiance/blob/dc1fe61cf34d65a9d997602ff489d0d9d219d5a1/README.md) is an independent conversion of Meta's [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/tree/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa) with the [DFlash2 assistant](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant/tree/f8417c127ef82fd30337acd210ea2a89c9f9f65c), the tokenizer and the BF16 vision tower in one file. The publisher tested it on Radiance 2.10.0; the **Radiance** toolbox provides 2.11.0. Check the download against the publisher's `SHA256SUMS` if you want more than the size check.
+
+| Profile | Context tokens | Concurrent requests | Placement |
+| --- | ---: | ---: | --- |
+| 2 R9700 GPUs · 256K | 262,144 | 8 by default; up to 16 | Weights, drafter and i8 KV cache in GPU memory; up to 4 GiB of prompt prefixes in host RAM; 32 checkpoint slots |
+
+Meta publishes a context of 1M+ tokens. The publisher ran Radiance 2.10.0 with TP2, i8 KV, 262,144 tokens, eight slots, 2,048-token batches, 256 MiB GPU headroom and a DFlash2 proposal limit of 15. Peak VRAM was about 26.3 GiB per card, and a 254,305-token retrieval prompt returned all three keyed facts. The profile uses those settings; **Draft tokens** defaults to 15. Cockpit has not tested this model, and larger explicit context values are passed to Radiance unchanged.
+
+Two other publishers report that Meta's chat template needs an adapted copy on Radiance 2.9 and 2.10.1. If Radiance rejects the template at startup, the log names it.
+
+At about 26 GiB per card with eight slots, Muse Glimmer 1.5 leaves no room for the embedder or reranker beside it, so it is not part of a fleet.
+
+The API model ID is `muse-glimmer-1.5-30b`.
 
 ## Fleet: Qwen3.8-27B, MiniCPM5-2B, embedder and reranker
 
@@ -269,7 +287,7 @@ podman run --rm -it --init --name radiance-server \
   -v "$M/qwen3-reranker-4b-22e68366:/models/qwen3-reranker-4b-22e68366:ro" \
   -v "$PWD/radiance.yaml:/etc/radiance/radiance.yaml:ro" \
   -e RADIANCE_API_KEY \
-  --entrypoint radiance docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1 \
+  --entrypoint radiance docker.io/stilldeadcode/radiance:2.11.0 \
   --config /etc/radiance/radiance.yaml
 ```
 
@@ -379,7 +397,7 @@ podman run --rm -it --init --name radiance-server \
   -v "$M/qwen3-reranker-4b-22e68366:/models/qwen3-reranker-4b-22e68366:ro" \
   -v "$PWD/radiance.yaml:/etc/radiance/radiance.yaml:ro" \
   -e RADIANCE_API_KEY \
-  --entrypoint radiance docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1 \
+  --entrypoint radiance docker.io/stilldeadcode/radiance:2.11.0 \
   --config /etc/radiance/radiance.yaml
 ```
 

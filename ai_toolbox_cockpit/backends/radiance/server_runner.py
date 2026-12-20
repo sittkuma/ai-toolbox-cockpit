@@ -98,10 +98,23 @@ def build_radiance_config(*, model: RadianceModel, profile: RadianceServingProfi
                           port: int, tensor_parallel: int,
                           context_size: int, sessions: int, max_batched_tokens: int | None,
                           depth: int | str, vision_enabled: bool, thinking_effort: str,
-                          api_key_env: str | None) -> str:
+                          api_key_env: str | None, placement: str | None = None,
+                          rope_scaling: str | None = None, host_pool_mib: int | None = None,
+                          gpu_memory_mib: int | None = None) -> str:
     """Return the native Radiance YAML for one model."""
     served = _model_keys(model, profile, tensor_parallel=tensor_parallel, context_size=context_size,
                          sessions=sessions, max_batched_tokens=max_batched_tokens)
+    if model.config_format == 'yaml':
+        # The same settings the rad-yaml command line passes for these models.
+        served['tp-wire'] = 'exact'
+        served['placement'] = placement or profile.placement
+        served.setdefault('ngram-placement', profile.ngram_placement or model.ngram_placement)
+    if rope_scaling is not None and rope_scaling != 'none':
+        served['rope-scaling'] = rope_scaling
+    if host_pool_mib is not None:
+        served['host-pool-mib'] = host_pool_mib
+    if gpu_memory_mib is not None:
+        served['gpu-memory-mib'] = gpu_memory_mib
     if model.speculation != 'none' and depth != 'auto':
         served['num-speculative-tokens'] = depth
     if model.vision and not vision_enabled:
@@ -251,7 +264,9 @@ def build_server_launch(*, engine: str, image: str, engine_args: list[str],
                      rope_scaling: str | None = None,
                      api_key_env: str | None = None,
                      config_file: Path | None = None,
-                     container_name: str = CONTAINER_NAME) -> RadianceLaunch:
+                     container_name: str = CONTAINER_NAME,
+                     shell_available: bool = True) -> RadianceLaunch:
+    """Build a launch; images without a shell receive a mounted native configuration."""
     _validate_platform(platform_id, [model])
     bind = _validate_container(engine, image, host, port)
     profile = model.serving_profile(serving_profile)
@@ -292,20 +307,24 @@ def build_server_launch(*, engine: str, image: str, engine_args: list[str],
         raise ValueError('Draft tokens must be auto or an integer between 1 and 16; select Disabled to turn off speculative decoding.'
                          if model.draft_tokens == 'auto' else
                          'Draft tokens must be an integer between 1 and 16; select Disabled to turn off speculative decoding.')
-    if api_key_env is not None and (model.config_format != 'native-yaml' or api_key_env != API_KEY_ENV):
+    native = model.config_format == 'native-yaml' or (model.config_format == 'yaml' and not shell_available)
+    if not native and not shell_available:
+        raise ValueError('Select a Radiance toolbox that supports this model.')
+    if api_key_env is not None and (not native or api_key_env != API_KEY_ENV):
         raise ValueError(f'API keys are read from {API_KEY_ENV} for native YAML Radiance models.')
     vision_enabled = model.vision if vision_enabled is None else vision_enabled
     if vision_enabled and not model.vision:
         raise ValueError('Image input is unavailable for this model profile.')
     path = _complete_model_path(model, model_path)
-    if model.config_format == 'native-yaml':
+    if native:
         if config_file is None:
             raise ValueError('Select where Cockpit writes the Radiance configuration.')
         config = build_radiance_config(
             model=model, profile=profile, port=port,
             tensor_parallel=tensor_parallel, context_size=context_size, sessions=sessions,
             max_batched_tokens=max_batched_tokens, depth=depth, vision_enabled=vision_enabled,
-            thinking_effort=thinking_effort, api_key_env=api_key_env)
+            thinking_effort=thinking_effort, api_key_env=api_key_env, placement=placement,
+            rope_scaling=rope_scaling, host_pool_mib=host_pool_mib, gpu_memory_mib=gpu_memory_mib)
         command = _native_command(engine=engine, image=image, engine_args=engine_args, bind=bind, port=port,
                                   mounts=[(path, container_model_path(model))], config_file=config_file,
                                   api_key_env=api_key_env, container_name=container_name)
