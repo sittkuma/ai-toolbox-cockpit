@@ -1941,14 +1941,14 @@
       "name": "Radiance",
       "container_name": "radiance-rocm-10.1",
       "group": "Dev/Experimental Toolboxes",
-      "image": "docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1",
+      "image": "docker.io/stilldeadcode/radiance:2.11.0",
       "channel": "experimental",
       "maturity": "experimental",
-      "description": "Radiance 2.6 and ROCm 10.1 for Qwen4 IQ8R on one, two or four R9700 GPUs, with DFlash2 and native 1M context.",
+      "description": "Official Radiance 2.11.0 server image with ROCm 10.1 for one, two or four R9700 GPUs: Qwen4-35B-A3B, Qwen3.8 Flash Next, Qwen3.8-27B, Muse Glimmer 1.5, MiniCPM5-2B, the Qwen3 embedder and reranker, and multi-model fleets.",
       "runtime_profile": "amd-rocm",
-      "toolbox_compatible": true,
+      "toolbox_compatible": false,
       "features": {
-        "interactive": "supported",
+        "interactive": "unavailable",
         "models": "experimental",
         "server": "experimental"
       }

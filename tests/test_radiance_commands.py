@@ -309,7 +309,7 @@ IQ8R_ID = 'radiance-qwen38-27b-iq8r-dflash-c127a341'
 MINICPM_ID = 'radiance-minicpm5-2b-iq8r-5fdbcc99'
 EMBED_ID = 'radiance-qwen3-embedding-4b-5cf2132a'
 RERANK_ID = 'radiance-qwen3-reranker-4b-22e68366'
-RADIANCE_IMAGE = 'docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1'
+RADIANCE_IMAGE = 'docker.io/stilldeadcode/radiance:2.11.0'
 
 
 def _rad(tmp_path, model_id):
@@ -337,7 +337,7 @@ def _checkpoint(tmp_path, model_id):
 @pytest.fixture
 def iq8r_launch(tmp_path):
     model, target = _rad(tmp_path, IQ8R_ID)
-    return dict(engine='podman', image='docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1',
+    return dict(engine='podman', image='docker.io/stilldeadcode/radiance:2.11.0',
                 engine_args=[], platform_id='r9700', model=model, model_path=target, port=18890,
                 speculation='dflash2', config_file=tmp_path / 'radiance.yaml')
 
@@ -758,3 +758,78 @@ def test_user_service_quotes_arguments_for_systemd():
                           (['podman', 'run', 'image'], '/usr/bin/podman')):
         with pytest.raises(ValueError):
             build_user_service(command, engine_path=path)
+
+
+@pytest.mark.parametrize('model_id', ['radiance-qwen38-flash-iqrv4-679c9432', 'radiance-qwen4-iq8r-r9700-7e3f4bfd'])
+def test_shell_less_image_runs_rad_yaml_models_with_the_same_settings(tmp_path, model_id):
+    from dataclasses import replace
+    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
+    from ai_toolbox_cockpit.backends.radiance.server_runner import build_server_launch
+    model = replace(get_model(model_id), size_bytes=4)
+    target = tmp_path / model.filename
+    target.write_bytes(b'test')
+    for profile in model.available_profiles():
+        common = dict(engine='podman', image='docker.io/stilldeadcode/radiance:2.11.0', engine_args=[],
+                      platform_id='r9700', model=model, model_path=target, port=18890,
+                      serving_profile=profile.id, speculation=model.speculation, vision_enabled=False,
+                      config_file=tmp_path / 'radiance.yaml')
+        flags = build_server_launch(**common).command
+        flags = flags[flags.index('radiance-cockpit-launch') + 1:]
+        native = build_server_launch(**common, shell_available=False)
+        assert native.command[-4:] == ['radiance', common['image'], '--config', '/etc/radiance/radiance.yaml']
+        assert 'bash' not in native.command
+        expected = dict(zip(flags[0::2], flags[1::2]))
+        for flag in ('--model', '--served-model-name', '--host', '--port'):
+            expected.pop(flag)
+        lines = set(native.config.splitlines())
+        for flag, value in expected.items():
+            key = {'--tp': 'tp', '--max-model-len': 'max-model-len'}.get(flag, flag[2:])
+            assert f'    {key}: {value}' in lines, (profile.id, flag, value)
+        assert f'  {model.id}:' in lines
+
+
+def test_shell_less_image_refuses_plain_command_line_models(launch):
+    with pytest.raises(ValueError, match='supports this model'):
+        build_server_cmd(**launch, shell_available=False)
+
+
+GLIMMER_ID = 'radiance-muse-glimmer-1-5-30b-iq8r-dc1fe61c'
+
+
+def test_muse_glimmer_record_follows_the_publishers_two_gpu_test(tmp_path):
+    from dataclasses import replace
+    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
+    from ai_toolbox_cockpit.backends.radiance.server_runner import build_server_launch
+    model = get_model(GLIMMER_ID)
+    assert (model.repo, model.revision, model.filename, model.size_bytes) == (
+        'Danielkgr/Muse-Glimmer-1.5-30B-IQ8R-Radiance', 'dc1fe61cf34d65a9d997602ff489d0d9d219d5a1',
+        'Muse-Glimmer-1.5-30B-IQ8R.rad', 36547170304)
+    assert (model.speculation, model.draft_tokens, model.vision, model.toolbox_ids) == (
+        'dflash2', 15, True, ('r9700-radiance-rocm-10-1',))
+    model = replace(model, size_bytes=4)
+    target = tmp_path / model.filename
+    target.write_bytes(b'test')
+    launch = build_server_launch(engine='podman', image='docker.io/stilldeadcode/radiance:2.11.0', engine_args=[],
+                                 platform_id='r9700', model=model, model_path=target, port=18890,
+                                 speculation='dflash2', config_file=tmp_path / 'radiance.yaml', shell_available=False)
+    assert launch.config == """server:
+  host: 0.0.0.0
+  port: 18890
+memory:
+  gpu-headroom-mib: 256
+models:
+  muse-glimmer-1.5-30b:
+    model: /models/Muse-Glimmer-1.5-30B-IQ8R.rad
+    tp: 2
+    max-num-seqs: 8
+    max-model-len: 262144
+    kv-cache-dtype: i8
+    checkpoint-slots: 32
+    prefix-cache-mib: 4096
+    max-num-batched-tokens: 2048
+    num-speculative-tokens: 15
+"""
+    larger = build_server_launch(engine='podman', image='docker.io/stilldeadcode/radiance:2.11.0', engine_args=[],
+                                 platform_id='r9700', model=model, model_path=target, context_size=1048577,
+                                 speculation='dflash2', config_file=tmp_path / 'radiance.yaml', shell_available=False)
+    assert '    max-model-len: 1048577\n' in larger.config

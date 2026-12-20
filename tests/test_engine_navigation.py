@@ -148,14 +148,16 @@ class EngineNavigationTests(IsolatedAsyncioTestCase):
                 with patch.object(app, 'push_screen') as confirm:
                     server.start()
                     command = confirm.call_args.args[0].copy_text
-                    self.assertIn('radiance --config /tmp/radiance-cockpit.yaml --check', command)
-                    self.assertIn(f'--served-model-name {model.id}', command)
-                    self.assertIn('--tp 4', command)
-                    self.assertIn('--max-model-len 262144', command)
-                    self.assertIn('--max-num-seqs 1', command)
-                    self.assertIn('--ngram-placement disk', command)
-                    self.assertIn('--checkpoint-slots 144', command)
-                    self.assertIn('--num-speculative-tokens 3', command)
+                    message = confirm.call_args.args[0].message
+                    self.assertIn('--entrypoint radiance docker.io/stilldeadcode/radiance:2.11.0 '
+                                  '--config /etc/radiance/radiance.yaml', command)
+                    self.assertIn(f'  {model.id}:\n', message)
+                    self.assertIn('    tp: 4\n', message)
+                    self.assertIn('    max-model-len: 262144\n', message)
+                    self.assertIn('    max-num-seqs: 1\n', message)
+                    self.assertIn('    ngram-placement: disk\n', message)
+                    self.assertIn('    checkpoint-slots: 144\n', message)
+                    self.assertIn('    num-speculative-tokens: 3\n', message)
 
                 profile.value = 'ram-native'
                 await pilot.pause()
@@ -163,20 +165,20 @@ class EngineNavigationTests(IsolatedAsyncioTestCase):
                 sessions.value = '16'
                 with patch.object(app, 'push_screen') as confirm:
                     server.start()
-                    command = confirm.call_args.args[0].copy_text
-                    self.assertIn('--max-num-seqs 16', command)
-                    self.assertIn('--ngram-placement ram', command)
-                    self.assertIn('--checkpoint-slots 48', command)
+                    message = confirm.call_args.args[0].message
+                    self.assertIn('    max-num-seqs: 16\n', message)
+                    self.assertIn('    ngram-placement: ram\n', message)
+                    self.assertIn('    checkpoint-slots: 48\n', message)
 
                 profile.value = 'disk-1m'
                 await pilot.pause()
                 self.assertEqual(sessions.value, '1')
                 with patch.object(app, 'push_screen') as confirm:
                     server.start()
-                    command = confirm.call_args.args[0].copy_text
-                    self.assertIn('--max-model-len 1000000', command)
-                    self.assertIn('--max-num-seqs 1', command)
-                    self.assertIn('--rope-scaling yarn:4:262144', command)
+                    message = confirm.call_args.args[0].message
+                    self.assertIn('    max-model-len: 1000000\n', message)
+                    self.assertIn('    max-num-seqs: 1\n', message)
+                    self.assertIn('    rope-scaling: yarn:4:262144\n', message)
 
                 profile.value = 'ram-native'
                 await pilot.pause()
@@ -188,14 +190,14 @@ class EngineNavigationTests(IsolatedAsyncioTestCase):
                 depth.value = '5'
                 with patch.object(app, 'push_screen') as confirm:
                     server.start()
-                    self.assertIn('--num-speculative-tokens 5', confirm.call_args.args[0].copy_text)
+                    self.assertIn('    num-speculative-tokens: 5\n', confirm.call_args.args[0].message)
                     self.assertEqual(server._pending_settings['draft_tokens'], '5')
                 decoding.value = 'baseline'
                 await pilot.pause()
                 self.assertTrue(depth.disabled)
                 with patch.object(app, 'push_screen') as confirm:
                     server.start()
-                    self.assertIn('--num-speculative-tokens 0', confirm.call_args.args[0].copy_text)
+                    self.assertIn('    num-speculative-tokens: 0\n', confirm.call_args.args[0].message)
                 decoding.value = 'bundled'
                 await pilot.pause()
                 self.assertFalse(depth.disabled)

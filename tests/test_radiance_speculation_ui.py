@@ -206,13 +206,14 @@ def test_iq8r_native_profile_controls_and_start_generate_podman_config(tmp_path,
                     assert kwargs['api_key_env'] == 'RADIANCE_API_KEY'
                     assert kwargs['draft_tokens'] == 'auto'
                     assert (kwargs['context_size'], kwargs['sessions'], kwargs['tensor_parallel']) == (256000, 2, 2)
-                    assert kwargs['image'] == 'docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1'
+                    assert kwargs['image'] == 'docker.io/stilldeadcode/radiance:2.11.0'
                     assert pushed and 'test-secret' not in pushed[0].message
                 else:
                     assert not build.called and not pushed
                 app.query_one('#radiance-model', SearchableSelect).value = flash
                 await pilot.pause()
-                assert not app.query_one('#radiance-apikey-row').display
+                # The server-only image runs Flash Next from a native configuration too.
+                assert app.query_one('#radiance-apikey-row').display
                 assert app.query_one('#radiance-draft-tokens', Input).value == '3'
     asyncio.run(check())
 
@@ -299,7 +300,7 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
                 assert kwargs['context_sizes']['radiance-qwen3-reranker-4b-22e68366'] == 32768
                 assert kwargs['sessions'] == {'radiance-qwen38-27b-iq8r-dflash-c127a341': 1}
                 assert kwargs['fleet'].id == fleet.id
-                assert kwargs['image'] == 'docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1'
+                assert kwargs['image'] == 'docker.io/stilldeadcode/radiance:2.11.0'
                 assert kwargs['config_file'] == radiance_config_file()
                 assert set(kwargs['model_paths']) == {member.model_id for member in fleet.members}
                 assert 'models: {}' in pushed[0][0].message
@@ -362,7 +363,7 @@ def test_install_user_service_writes_unit_config_and_private_key_then_enables_it
     save_backend_settings('radiance', {'layout': fleet.id, 'apikey': 'env'})
     pushed = []
     command = ['podman', 'run', '--rm', '-it', '--init', '--name', 'radiance-cockpit-service',
-               '-e', 'RADIANCE_API_KEY', '--entrypoint', 'radiance', 'docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1',
+               '-e', 'RADIANCE_API_KEY', '--entrypoint', 'radiance', 'docker.io/stilldeadcode/radiance:2.11.0',
                '--config', '/etc/radiance/radiance.yaml']
     class TestApp(App):
         active_platform_id = 'r9700'
