@@ -279,15 +279,15 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
                 assert all(not app.query_one(selector).display for selector in SINGLE_MODEL_ROWS)
                 assert app.query_one('#radiance-apikey-row').display
                 summary = str(app.query_one('#radiance-fleet-summary', Static).render())
-                assert 'qwen3.8-27b' in summary and 'always loaded' in summary
+                assert 'muse-glimmer-1.5-30b' in summary and 'always loaded' in summary
                 assert 'qwen3-reranker-4b' in summary and 'GPU 1' in summary
                 image = app.query_one('#radiance-image', SearchableSelect)
                 assert [value for _, value in image._options] == ['r9700-radiance-rocm-10-1']
                 context = app.query_one('#radiance-fleet-context-0-0', Input)
                 assert context.display or app.query_one('#radiance-fleet-context-row-0-0').display
-                assert context.value == '256000'
+                assert context.value == '1048576'
                 assert app.query_one('#radiance-fleet-context-0-1', Input).value == '32768'
-                context.value = '1000001'
+                context.value = '2000001'
                 requests = app.query_one('#radiance-fleet-sessions-0-0', Input)
                 assert requests.value == '2' and app.query_one('#radiance-fleet-sessions-row-0-0').display
                 assert not app.query('#radiance-fleet-sessions-0-1')
@@ -296,9 +296,9 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
                 app.push_screen = lambda screen, callback=None: pushed.append((screen, callback))
                 panel.start()
                 kwargs = build.call_args.kwargs
-                assert kwargs['context_sizes']['radiance-qwen38-27b-iq8r-dflash-c127a341'] == 1000001
+                assert kwargs['context_sizes']['radiance-muse-glimmer-1-5-30b-iq8r-dc1fe61c'] == 2000001
                 assert kwargs['context_sizes']['radiance-qwen3-reranker-4b-22e68366'] == 32768
-                assert kwargs['sessions'] == {'radiance-qwen38-27b-iq8r-dflash-c127a341': 1}
+                assert kwargs['sessions'] == {'radiance-muse-glimmer-1-5-30b-iq8r-dc1fe61c': 1}
                 assert kwargs['fleet'].id == fleet.id
                 assert kwargs['image'] == 'docker.io/stilldeadcode/radiance:2.11.0'
                 assert kwargs['config_file'] == radiance_config_file()
@@ -318,12 +318,12 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
             async with reopened.run_test(size=(160, 60)) as pilot:
                 await pilot.pause()
                 assert reopened.query_one('#radiance-layout', SearchableSelect).value == fleet.id
-                assert reopened.query_one('#radiance-fleet-context-0-0', Input).value == '1000001'
+                assert reopened.query_one('#radiance-fleet-context-0-0', Input).value == '2000001'
                 assert reopened.query_one('#radiance-fleet-sessions-0-0', Input).value == '1'
                 assert reopened.query_one('#radiance-fleet-context-row-0-0').display
                 reopened.query_one('#panel', RadianceServerPanel).refresh_model_inventory()
                 await pilot.pause()
-                assert reopened.query_one('#radiance-fleet-context-0-0', Input).value == '1000001'
+                assert reopened.query_one('#radiance-fleet-context-0-0', Input).value == '2000001'
     asyncio.run(check())
 
 

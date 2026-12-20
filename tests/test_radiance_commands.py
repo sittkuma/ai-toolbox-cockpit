@@ -306,6 +306,7 @@ def test_explicit_default_profile_preserves_measured_slot_allocation(launch, rad
 
 
 IQ8R_ID = 'radiance-qwen38-27b-iq8r-dflash-c127a341'
+GLIMMER_ID = 'radiance-muse-glimmer-1-5-30b-iq8r-dc1fe61c'
 MINICPM_ID = 'radiance-minicpm5-2b-iq8r-5fdbcc99'
 EMBED_ID = 'radiance-qwen3-embedding-4b-5cf2132a'
 RERANK_ID = 'radiance-qwen3-reranker-4b-22e68366'
@@ -550,17 +551,18 @@ memory:
 scheduler:
   load-timeout: 600s
 models:
-  qwen3.8-27b:
-    model: /models/qwen3.8-27b-iq8r-dflash.rad
+  muse-glimmer-1.5-30b:
+    model: /models/Muse-Glimmer-1.5-30B-IQ8R.rad
     tp: 2
     pin: true
     priority: 10
     max-num-seqs: 2
-    max-model-len: 256000
+    max-model-len: 1048576
     kv-cache-dtype: i8
-    embedding-placement: vram
-    vision-tower-placement: vram
+    checkpoint-slots: 32
+    prefix-cache-mib: 4096
     max-num-batched-tokens: 2048
+    num-speculative-tokens: 15
   minicpm5-2b:
     model: /models/minicpm5-2b-iq8r.rad
     tp: 2
@@ -598,13 +600,14 @@ models:
 """
 
 
-def test_fleet_keeps_27b_pinned_and_gives_every_model_one_priority():
+def test_fleet_keeps_muse_glimmer_pinned_and_gives_every_model_one_priority():
     from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
     fleet, = load_fleets()
     assert fleet.toolbox_ids == ('r9700-radiance-rocm-10-1',)
     members = {member.model_id: member for member in fleet.members}
-    assert members[IQ8R_ID].pin and members[IQ8R_ID].sessions == 2 and members[IQ8R_ID].context_size == 256000
-    assert members[IQ8R_ID].sessions_label == '27B concurrent requests'
+    assert members[GLIMMER_ID].pin and members[GLIMMER_ID].sessions == 2 and members[GLIMMER_ID].context_size == 1048576
+    assert members[GLIMMER_ID].sessions_label == '30B concurrent requests'
+    assert IQ8R_ID not in members
     on_demand = [members[key] for key in (MINICPM_ID, EMBED_ID, RERANK_ID)]
     assert not any(member.pin for member in on_demand)
     # Radiance reclaims cache flex only from models of equal or lower priority.
@@ -618,7 +621,7 @@ def test_fleet_launch_mounts_every_model_and_generates_the_fleet_config(tmp_path
     from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_launch
     fleet, = load_fleets()
     models, paths = {}, {}
-    for model_id in (IQ8R_ID, MINICPM_ID):
+    for model_id in (GLIMMER_ID, MINICPM_ID):
         model, target = _rad(tmp_path, model_id)
         models[model_id], paths[model_id] = model, target
     for model_id in (EMBED_ID, RERANK_ID):
@@ -640,21 +643,21 @@ def test_fleet_launch_mounts_every_model_and_generates_the_fleet_config(tmp_path
                            fleet=fleet, models=models, model_paths=paths, config_file=tmp_path / 'r.yaml')
 
 
-@pytest.mark.parametrize('context', [256001, 1000001, 4000000])
+@pytest.mark.parametrize('context', [1048577, 2000000, 4000000])
 def test_fleet_context_overrides_above_defaults_reach_config_unchanged(context):
     from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
     from ai_toolbox_cockpit.backends.radiance.model_manager import load_models
     from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_config
     fleet, = load_fleets()
     config = build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
-                                api_key_env=None, context_sizes={IQ8R_ID: context, EMBED_ID: context + 1})
-    section = config.split('  qwen3.8-27b:\n', 1)[1].split('  minicpm5-2b:\n', 1)[0]
+                                api_key_env=None, context_sizes={GLIMMER_ID: context, EMBED_ID: context + 1})
+    section = config.split('  muse-glimmer-1.5-30b:\n', 1)[1].split('  minicpm5-2b:\n', 1)[0]
     assert f'    max-model-len: {context}\n' in section
     assert f'    max-model-len: {context + 1}\n' in config.split('  qwen3-embedding-4b:\n', 1)[1]
     for bad in (0, -1, True, '1000'):
         with pytest.raises(ValueError, match='Context'):
             build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
-                               api_key_env=None, context_sizes={IQ8R_ID: bad})
+                               api_key_env=None, context_sizes={GLIMMER_ID: bad})
 
 
 @pytest.mark.parametrize('requests', [1, 2, 8])
@@ -664,12 +667,12 @@ def test_fleet_concurrent_request_overrides_reach_config(requests):
     from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_config
     fleet, = load_fleets()
     config = build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
-                                api_key_env=None, sessions={IQ8R_ID: requests})
-    section = config.split('  qwen3.8-27b:\n', 1)[1].split('  minicpm5-2b:\n', 1)[0]
+                                api_key_env=None, sessions={GLIMMER_ID: requests})
+    section = config.split('  muse-glimmer-1.5-30b:\n', 1)[1].split('  minicpm5-2b:\n', 1)[0]
     assert f'    max-num-seqs: {requests}\n' in section
 
 
-@pytest.mark.parametrize('requests', [0, 9, True, '2'])
+@pytest.mark.parametrize('requests', [0, 17, True, '2'])
 def test_fleet_concurrent_requests_stay_within_the_profile(requests):
     from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
     from ai_toolbox_cockpit.backends.radiance.model_manager import load_models
@@ -677,15 +680,15 @@ def test_fleet_concurrent_requests_stay_within_the_profile(requests):
     fleet, = load_fleets()
     with pytest.raises(ValueError, match='concurrent requests'):
         build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
-                           api_key_env=None, sessions={IQ8R_ID: requests})
+                           api_key_env=None, sessions={GLIMMER_ID: requests})
 
 
 @pytest.mark.parametrize('change', [
     dict(members=[]), dict(toolbox_ids=[]), dict(id='Bad ID'),
-    dict(members=[dict(model_id=IQ8R_ID, profile='tp2-low-ram', tensor_parallel=2, priority=1)]),
+    dict(members=[dict(model_id=GLIMMER_ID, profile='tp2-256k', tensor_parallel=2, priority=1)]),
     dict(members=[dict(model_id='missing', tensor_parallel=1, pin=True)]),
-    dict(members=[dict(model_id=IQ8R_ID, profile='tp2-low-ram', tensor_parallel=2, pin=True, idle_unload='15m')]),
-    dict(members=[dict(model_id=IQ8R_ID, profile='tp2-low-ram', tensor_parallel=2, pin=True, cards=[0])]),
+    dict(members=[dict(model_id=GLIMMER_ID, profile='tp2-256k', tensor_parallel=2, pin=True, idle_unload='15m')]),
+    dict(members=[dict(model_id=GLIMMER_ID, profile='tp2-256k', tensor_parallel=2, pin=True, cards=[0])]),
     dict(members=[dict(model_id=EMBED_ID, profile='tp1', tensor_parallel=1, pin=True, idle_unload='soon')]),
 ])
 def test_fleet_records_validate(change):
@@ -792,8 +795,6 @@ def test_shell_less_image_refuses_plain_command_line_models(launch):
     with pytest.raises(ValueError, match='supports this model'):
         build_server_cmd(**launch, shell_available=False)
 
-
-GLIMMER_ID = 'radiance-muse-glimmer-1-5-30b-iq8r-dc1fe61c'
 
 
 def test_muse_glimmer_record_follows_the_publishers_two_gpu_test(tmp_path):
