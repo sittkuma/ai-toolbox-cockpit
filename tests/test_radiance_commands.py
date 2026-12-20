@@ -317,7 +317,7 @@ def _fleet(fleet_id):
 MINICPM_ID = 'radiance-minicpm5-2b-iq8r-5fdbcc99'
 EMBED_ID = 'radiance-qwen3-embedding-4b-5cf2132a'
 RERANK_ID = 'radiance-qwen3-reranker-4b-22e68366'
-OFFICIAL_IMAGE = 'docker.io/stilldeadcode/radiance:2.5.0'
+RADIANCE_IMAGE = 'docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1'
 
 
 def _rad(tmp_path, model_id):
@@ -358,7 +358,7 @@ def test_iq8r_catalogue_record_is_pinned_to_two_gpu_low_ram_profile():
         'qwen3.8-27b-iq8r-dflash.rad', 30876340224)
     assert (model.speculation, model.draft_tokens, model.config_format, model.kv_cache_dtype) == (
         'dflash2', 'auto', 'native-yaml', 'i8')
-    assert model.toolbox_ids == ('r9700-radiance-rocm-10-1', 'r9700-radiance-2-4-1', 'r9700-radiance-2-5-0')
+    assert model.toolbox_ids == ('r9700-radiance-rocm-10-1',)
     profile = model.serving_profile()
     assert (profile.id, profile.tensor_parallel, profile.context_size, profile.default_sessions) == (
         'tp2-low-ram', 2, 256000, 2)
@@ -450,7 +450,7 @@ def test_minicpm_catalogue_record_offers_only_the_dual_gpu_profile():
 def test_minicpm_generates_dual_gpu_low_ram_config(tmp_path):
     from ai_toolbox_cockpit.backends.radiance.server_runner import build_server_launch
     model, target = _rad(tmp_path, MINICPM_ID)
-    common = dict(engine='podman', image=OFFICIAL_IMAGE, engine_args=[], platform_id='r9700',
+    common = dict(engine='podman', image=RADIANCE_IMAGE, engine_args=[], platform_id='r9700',
                   model=model, model_path=target, config_file=tmp_path / 'radiance.yaml')
     launch = build_server_launch(**common, port=18890, speculation='dspark', vision_enabled=False)
     assert launch.config == """server:
@@ -488,7 +488,7 @@ def test_retrieval_checkpoints_are_pinned_complete_file_sets(model_id, repo, rev
     assert {'config.json', 'tokenizer.json', 'model-00001-of-00002.safetensors',
             'model-00002-of-00002.safetensors'} <= {path for path, _ in model.files}
     assert (model.speculation, model.vision, model.tensor_parallel) == ('none', False, 1)
-    assert model.toolbox_ids == ('r9700-radiance-2-4-1', 'r9700-radiance-2-5-0')
+    assert model.toolbox_ids == ('r9700-radiance-rocm-10-1',)
 
 
 def test_checkpoint_download_is_revision_pinned_and_lists_every_file(tmp_path):
@@ -513,7 +513,7 @@ def test_checkpoint_is_ready_only_when_every_file_has_its_size(tmp_path):
 def test_embedding_checkpoint_single_launch_mounts_the_directory(tmp_path):
     from ai_toolbox_cockpit.backends.radiance.server_runner import build_server_launch
     model, root = _checkpoint(tmp_path, EMBED_ID)
-    launch = build_server_launch(engine='podman', image=OFFICIAL_IMAGE, engine_args=[], platform_id='r9700',
+    launch = build_server_launch(engine='podman', image=RADIANCE_IMAGE, engine_args=[], platform_id='r9700',
                                  model=model, model_path=root, port=18890, config_file=tmp_path / 'r.yaml')
     assert f'{root.resolve()}:/models/{model.directory}:ro' in launch.command
     assert launch.config == f"""server:
@@ -532,7 +532,7 @@ models:
     max-num-batched-tokens: 8192
 """
     with pytest.raises(ValueError, match='drafter'):
-        build_server_cmd(engine='podman', image=OFFICIAL_IMAGE, engine_args=[], platform_id='r9700',
+        build_server_cmd(engine='podman', image=RADIANCE_IMAGE, engine_args=[], platform_id='r9700',
                          model=model, model_path=root, speculation='mtp', config_file=tmp_path / 'r.yaml')
 
 
@@ -611,7 +611,7 @@ models:
 def test_fleet_keeps_qwen4_pinned_and_gives_every_model_one_priority():
     from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
     fleet = _fleet(QWEN4_FLEET)
-    assert fleet.toolbox_ids == ('r9700-radiance-2-5-0',)
+    assert fleet.toolbox_ids == ('r9700-radiance-rocm-10-1',)
     members = {member.model_id: member for member in fleet.members}
     assert members[QWEN4_ID].pin and members[QWEN4_ID].sessions == 2 and members[QWEN4_ID].context_size == 524288
     assert members[QWEN4_ID].sessions_label == '35B concurrent requests'
@@ -635,19 +635,19 @@ def test_fleet_launch_mounts_every_model_and_generates_the_fleet_config(tmp_path
     for model_id in (EMBED_ID, RERANK_ID):
         model, root = _checkpoint(tmp_path, model_id)
         models[model_id], paths[model_id] = model, root
-    launch = build_fleet_launch(engine='podman', image=OFFICIAL_IMAGE, engine_args=[], platform_id='r9700',
+    launch = build_fleet_launch(engine='podman', image=RADIANCE_IMAGE, engine_args=[], platform_id='r9700',
                                 fleet=fleet, models=models, model_paths=paths, config_file=tmp_path / 'r.yaml',
                                 port=18890, api_key_env='RADIANCE_API_KEY')
     assert launch.config == FLEET_CONFIG
     cmd = launch.command
-    assert cmd[-4:] == ['radiance', OFFICIAL_IMAGE, '--config', '/etc/radiance/radiance.yaml']
+    assert cmd[-4:] == ['radiance', RADIANCE_IMAGE, '--config', '/etc/radiance/radiance.yaml']
     for model_id, target in paths.items():
         model = models[model_id]
         inside = f'/models/{model.directory}' if model.is_checkpoint else f'/models/{model.filename}'
         assert f'{target.resolve()}:{inside}:ro' in cmd
     del paths[RERANK_ID]
     with pytest.raises(ValueError, match='Qwen3-Reranker-4B'):
-        build_fleet_launch(engine='podman', image=OFFICIAL_IMAGE, engine_args=[], platform_id='r9700',
+        build_fleet_launch(engine='podman', image=RADIANCE_IMAGE, engine_args=[], platform_id='r9700',
                            fleet=fleet, models=models, model_paths=paths, config_file=tmp_path / 'r.yaml')
 
 
@@ -741,7 +741,7 @@ def test_user_service_runs_the_reviewed_command_without_a_terminal(tmp_path):
     from ai_toolbox_cockpit.backends.radiance.server_runner import (SERVICE_CONTAINER, build_server_launch,
                                                                      build_user_service)
     model, target = _rad(tmp_path, IQ8R_ID)
-    launch = build_server_launch(engine='podman', image=OFFICIAL_IMAGE, engine_args=['--device', '/dev/kfd'],
+    launch = build_server_launch(engine='podman', image=RADIANCE_IMAGE, engine_args=['--device', '/dev/kfd'],
                                  platform_id='r9700', model=model, model_path=target, port=18890,
                                  api_key_env='RADIANCE_API_KEY', config_file=tmp_path / 'service.yaml',
                                  container_name=SERVICE_CONTAINER)
@@ -750,7 +750,7 @@ def test_user_service_runs_the_reviewed_command_without_a_terminal(tmp_path):
     start = next(line for line in lines if line.startswith('ExecStart='))
     assert start.startswith('ExecStart=/usr/bin/podman run --rm --init --name radiance-cockpit-service ')
     assert ' -it ' not in start and '-it' not in start.split()
-    assert start.endswith(f'--entrypoint radiance {OFFICIAL_IMAGE} --config /etc/radiance/radiance.yaml')
+    assert start.endswith(f'--entrypoint radiance {RADIANCE_IMAGE} --config /etc/radiance/radiance.yaml')
     assert f'{(tmp_path / "service.yaml").resolve()}:/etc/radiance/radiance.yaml:ro' in start
     assert '-e RADIANCE_API_KEY ' in start
     assert f'EnvironmentFile={tmp_path / "service.env"}' in lines
@@ -772,7 +772,7 @@ def test_user_service_quotes_arguments_for_systemd():
             build_user_service(command, engine_path=path)
 
 
-def test_qwen4_catalogue_record_is_pinned_to_the_radiance_25_two_gpu_profile():
+def test_qwen4_low_ram_record_is_pinned_and_shares_the_radiance_toolbox():
     from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
     model = get_model(QWEN4_ID)
     assert (model.repo, model.revision, model.filename, model.size_bytes) == (
@@ -780,7 +780,7 @@ def test_qwen4_catalogue_record_is_pinned_to_the_radiance_25_two_gpu_profile():
         'qwen4-35b-a3b-iq8r-df2.rad', 58201735168)
     assert (model.speculation, model.draft_tokens, model.kv_cache_dtype, model.context_size) == (
         'dflash2', 'auto', 'i8', 1048576)
-    assert model.toolbox_ids == ('r9700-radiance-2-5-0',)
+    assert model.toolbox_ids == ('r9700-radiance-rocm-10-1',)
     profile = model.serving_profile()
     assert (profile.tensor_parallel, profile.context_size, profile.default_sessions, profile.max_sessions) == (2, 524288, 2, 16)
     assert (profile.ngram_placement, profile.checkpoint_slots, profile.embedding_placement,
@@ -793,8 +793,7 @@ def test_both_fleets_are_offered_with_the_27b_fleet_unchanged():
     from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_config
     assert [fleet.id for fleet in load_fleets()] == [QWEN27_FLEET, QWEN4_FLEET]
     old, new = _fleet(QWEN27_FLEET), _fleet(QWEN4_FLEET)
-    assert old.toolbox_ids == ('r9700-radiance-2-4-1', 'r9700-radiance-2-5-0')
-    assert new.toolbox_ids == ('r9700-radiance-2-5-0',)
+    assert old.toolbox_ids == new.toolbox_ids == ('r9700-radiance-rocm-10-1',)
     assert [member.model_id for member in old.members][0] == IQ8R_ID
     assert [member.model_id for member in new.members][0] == QWEN4_ID
     assert [member.model_id for member in old.members][1:] == [member.model_id for member in new.members][1:]

@@ -1347,7 +1347,7 @@
           "repo": "cafonez/GLM-5.3-Flash-Gorgon-GGUF",
           "revision": "7ce8c3507c2a361a08ac8e4047db42037fc1ee64",
           "match_filename_patterns": [
-          "GLM-5.3-Flash-Q5K-IQ3S-*.gguf"
+            "GLM-5.3-Flash-Q5K-IQ3S-*.gguf"
           ],
           "recommended_pattern": "Q5K-IQ3S 3.84bpw (four shards)",
           "download_bundles": {
@@ -6432,7 +6432,7 @@
           "max_sessions": 16,
           "default_profile": "tp2-low-ram",
           "toolbox_ids": [
-            "r9700-radiance-2-5-0"
+            "r9700-radiance-rocm-10-1"
           ],
           "config_format": "native-yaml",
           "kv_cache_dtype": "i8",
@@ -6473,9 +6473,7 @@
           "max_sessions": 8,
           "default_profile": "tp2-low-ram",
           "toolbox_ids": [
-            "r9700-radiance-rocm-10-1",
-            "r9700-radiance-2-4-1",
-            "r9700-radiance-2-5-0"
+            "r9700-radiance-rocm-10-1"
           ],
           "config_format": "native-yaml",
           "kv_cache_dtype": "i8",
@@ -6514,9 +6512,7 @@
           "max_sessions": 8,
           "default_profile": "tp2-low-ram",
           "toolbox_ids": [
-            "r9700-radiance-rocm-10-1",
-            "r9700-radiance-2-4-1",
-            "r9700-radiance-2-5-0"
+            "r9700-radiance-rocm-10-1"
           ],
           "config_format": "native-yaml",
           "kv_cache_dtype": "i8",
@@ -6612,8 +6608,7 @@
           "max_sessions": 16,
           "default_profile": "tp1",
           "toolbox_ids": [
-            "r9700-radiance-2-4-1",
-            "r9700-radiance-2-5-0"
+            "r9700-radiance-rocm-10-1"
           ],
           "config_format": "native-yaml",
           "served_model_name": "qwen3-embedding-4b",
@@ -6720,8 +6715,7 @@
           "max_sessions": 16,
           "default_profile": "tp1",
           "toolbox_ids": [
-            "r9700-radiance-2-4-1",
-            "r9700-radiance-2-5-0"
+            "r9700-radiance-rocm-10-1"
           ],
           "config_format": "native-yaml",
           "served_model_name": "qwen3-reranker-4b",
@@ -6748,8 +6742,7 @@
             "name": "Qwen3.8-27B + MiniCPM5-2B + Qwen3 embedder and reranker",
             "description": "Qwen3.8-27B stays loaded on both GPUs. MiniCPM5-2B, the embedder and the reranker load on request and unload after 15 minutes idle. All four share one priority, so a load can take back unused Qwen3.8-27B cache.",
             "toolbox_ids": [
-              "r9700-radiance-2-4-1",
-              "r9700-radiance-2-5-0"
+              "r9700-radiance-rocm-10-1"
             ],
             "gpu_headroom_mib": 160,
             "load_timeout_s": 600,
@@ -6805,7 +6798,7 @@
             "name": "Qwen4-35B-A3B + MiniCPM5-2B + Qwen3 embedder and reranker",
             "description": "Qwen4-35B-A3B stays loaded on both GPUs. MiniCPM5-2B, the embedder and the reranker load on request and unload after 15 minutes idle. All four share one priority, so a load can take back unused Qwen4-35B-A3B cache.",
             "toolbox_ids": [
-              "r9700-radiance-2-5-0"
+              "r9700-radiance-rocm-10-1"
             ],
             "gpu_headroom_mib": 160,
             "load_timeout_s": 600,

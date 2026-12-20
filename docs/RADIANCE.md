@@ -1,6 +1,6 @@
 # Radiance on R9700
 
-Select **AMD Radeon AI PRO R9700 → Radiance** in Toolboxes and install or update the ROCm 10.1 image. The official server-only images **Radiance 2.4.1** (`docker.io/stilldeadcode/radiance:2.4.1`) and **Radiance 2.5.0** (`docker.io/stilldeadcode/radiance:2.5.0`, source tag `v2.5.0` at `e96d7d3f0f510e583c915d0cf1e2752199064b24`) are also listed. The Qwen3 embedder and reranker and the fleets need one of them; Qwen4-35B-A3B needs 2.5.0. Radiance uses native YAML configuration, which Cockpit generates.
+Select **AMD Radeon AI PRO R9700 → Radiance** in Toolboxes and install or update the ROCm 10.1 image. It provides Radiance 2.6 and serves every model and both fleets below. Radiance uses native YAML configuration, which Cockpit generates.
 
 ## Model
 
@@ -152,7 +152,7 @@ The API model ID is `minicpm5-2b`.
 
 ## Qwen3 embedder and reranker
 
-[Qwen3-Embedding-4B](https://huggingface.co/Qwen/Qwen3-Embedding-4B/blob/5cf2132abc99cad020ac570b19d031efec650f2b/README.md) and [Qwen3-Reranker-4B](https://huggingface.co/Qwen/Qwen3-Reranker-4B/blob/22e683669bc0f0bd69640a1354a6d0aebcfeede5/README.md) are served from their Hugging Face checkpoints; Radiance has no `.rad` conversion for them. **Download / Repair** fetches every file of the pinned revision into its own folder, and **Scan Local** checks each file's size. Radiance supports these models from 2.4.0, so select the **Radiance 2.4.1** or **Radiance 2.5.0** toolbox.
+[Qwen3-Embedding-4B](https://huggingface.co/Qwen/Qwen3-Embedding-4B/blob/5cf2132abc99cad020ac570b19d031efec650f2b/README.md) and [Qwen3-Reranker-4B](https://huggingface.co/Qwen/Qwen3-Reranker-4B/blob/22e683669bc0f0bd69640a1354a6d0aebcfeede5/README.md) are served from their Hugging Face checkpoints; Radiance has no `.rad` conversion for them. **Download / Repair** fetches every file of the pinned revision into its own folder, and **Scan Local** checks each file's size. Radiance supports these models from 2.4.0; the **Radiance** toolbox provides 2.6.
 
 | Model | API | Profile | Input tokens | Concurrent requests |
 | --- | --- | --- | ---: | ---: |
@@ -163,7 +163,7 @@ The model owner publishes a 32K context for both. The profiles set `max-num-batc
 
 ## Qwen4-35B-A3B IQ8R on two R9700s
 
-[StillDeadcode's Qwen4-35B-A3B IQ8R + DFlash2 container](https://huggingface.co/StillDeadcode/qwen4-35b-a3b-iq8r-rtn/blob/7e3f4bfd8a54687af4be6066ee30508b51b7e84b/README.md) holds the 256-expert MoE with every trunk linear and routed expert as rotated int8, the RadixArk DFlash2 drafter, the bf16 vision tower and the 19.07 GiB PLE n-gram table. It needs Radiance 2.5.0 or later; select the **Radiance 2.5.0** toolbox. Radiance's [Qwen4-35B notes](https://codeberg.org/StillDeadcode/radiance/src/tag/v2.5.0/docs/QWEN4-35B.md) link this container as the pre-built data-free IQ8R export.
+[StillDeadcode's Qwen4-35B-A3B IQ8R + DFlash2 container](https://huggingface.co/StillDeadcode/qwen4-35b-a3b-iq8r-rtn/blob/7e3f4bfd8a54687af4be6066ee30508b51b7e84b/README.md) holds the 256-expert MoE with every trunk linear and routed expert as rotated int8, the RadixArk DFlash2 drafter, the bf16 vision tower and the 19.07 GiB PLE n-gram table. It needs Radiance 2.5.0 or later; the **Radiance** toolbox provides 2.6. Radiance's [Qwen4-35B notes](https://codeberg.org/StillDeadcode/radiance/src/tag/v2.5.0/docs/QWEN4-35B.md) link this container as the pre-built data-free IQ8R export.
 
 In Models and Server Mode this entry is **Qwen4-35B-A3B IQ8R-RTN · R9700 low host RAM**. It shares the downloaded file and folder with **Qwen4-35B-A3B IQ8R-RTN · R9700**, which runs on the ROCm 10.1 toolbox with one-, two- and four-GPU profiles at native 1M context; download the file once for both.
 
@@ -179,7 +179,7 @@ The API model ID is `qwen4-35b-a3b`.
 
 ## Fleet: Qwen3.8-27B, MiniCPM5-2B, embedder and reranker
 
-In Server Mode, set **Served models** to **Qwen3.8-27B + MiniCPM5-2B + Qwen3 embedder and reranker**. Download all four models in Models first. The fleet runs on the **Radiance 2.4.1** or **Radiance 2.5.0** toolbox; Radiance routes each request by its `model` field on one API port.
+In Server Mode, set **Served models** to **Qwen3.8-27B + MiniCPM5-2B + Qwen3 embedder and reranker**. Download all four models in Models first. The fleet uses the **Radiance** toolbox; Radiance routes each request by its `model` field on one API port.
 
 | Model | GPUs | Loading | Context tokens | Concurrent requests |
 | --- | --- | --- | ---: | ---: |
@@ -269,7 +269,7 @@ podman run --rm -it --init --name radiance-server \
   -v "$M/qwen3-reranker-4b-22e68366:/models/qwen3-reranker-4b-22e68366:ro" \
   -v "$PWD/radiance.yaml:/etc/radiance/radiance.yaml:ro" \
   -e RADIANCE_API_KEY \
-  --entrypoint radiance docker.io/stilldeadcode/radiance:2.4.1 \
+  --entrypoint radiance docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1 \
   --config /etc/radiance/radiance.yaml
 ```
 
@@ -287,7 +287,7 @@ watch -n 2 rocm-smi --showmeminfo vram
 
 ## Fleet: Qwen4-35B-A3B, MiniCPM5-2B, embedder and reranker
 
-This fleet is the [Qwen3.8-27B fleet](#fleet-qwen38-27b-minicpm5-2b-embedder-and-reranker) with Qwen4-35B-A3B as the always-loaded model. In Server Mode, set **Served models** to **Qwen4-35B-A3B + MiniCPM5-2B + Qwen3 embedder and reranker**. Download all four models in Models first. The fleet needs the **Radiance 2.5.0** toolbox; Radiance routes each request by its `model` field on one API port.
+This fleet is the [Qwen3.8-27B fleet](#fleet-qwen38-27b-minicpm5-2b-embedder-and-reranker) with Qwen4-35B-A3B as the always-loaded model. In Server Mode, set **Served models** to **Qwen4-35B-A3B + MiniCPM5-2B + Qwen3 embedder and reranker**. Download all four models in Models first. The fleet uses the **Radiance** toolbox; Radiance routes each request by its `model` field on one API port.
 
 | Model | GPUs | Loading | Context tokens | Concurrent requests |
 | --- | --- | --- | ---: | ---: |
@@ -379,7 +379,7 @@ podman run --rm -it --init --name radiance-server \
   -v "$M/qwen3-reranker-4b-22e68366:/models/qwen3-reranker-4b-22e68366:ro" \
   -v "$PWD/radiance.yaml:/etc/radiance/radiance.yaml:ro" \
   -e RADIANCE_API_KEY \
-  --entrypoint radiance docker.io/stilldeadcode/radiance:2.5.0 \
+  --entrypoint radiance docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1 \
   --config /etc/radiance/radiance.yaml
 ```
 

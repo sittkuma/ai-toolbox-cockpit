@@ -283,7 +283,7 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
                 assert 'qwen4-35b-a3b' in summary and 'always loaded' in summary
                 assert 'qwen3-reranker-4b' in summary and 'GPU 1' in summary
                 image = app.query_one('#radiance-image', SearchableSelect)
-                assert [value for _, value in image._options] == ['r9700-radiance-2-5-0']
+                assert [value for _, value in image._options] == ['r9700-radiance-rocm-10-1']
                 context = app.query_one('#radiance-fleet-context-1-0', Input)
                 assert context.display or app.query_one('#radiance-fleet-context-row-1-0').display
                 assert context.value == '524288'
@@ -301,7 +301,7 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
                 assert kwargs['context_sizes']['radiance-qwen3-reranker-4b-22e68366'] == 32768
                 assert kwargs['sessions'] == {'radiance-qwen4-35b-a3b-iq8r-df2-7e3f4bfd': 1}
                 assert kwargs['fleet'].id == fleet.id
-                assert kwargs['image'] == 'docker.io/stilldeadcode/radiance:2.5.0'
+                assert kwargs['image'] == 'docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1'
                 assert kwargs['config_file'] == radiance_config_file()
                 assert set(kwargs['model_paths']) == {member.model_id for member in fleet.members}
                 assert 'models: {}' in pushed[0][0].message
@@ -347,7 +347,7 @@ def test_embedding_model_offers_no_drafter_or_thinking_controls():
                 assert speculation.disabled and app.query_one('#radiance-draft-tokens', Input).disabled
                 assert app.query_one('#radiance-thinking', SearchableSelect).disabled
                 assert app.query_one('#radiance-vision', SearchableSelect).disabled
-                assert [value for _, value in app.query_one('#radiance-image', SearchableSelect)._options] == ['r9700-radiance-2-4-1', 'r9700-radiance-2-5-0']
+                assert [value for _, value in app.query_one('#radiance-image', SearchableSelect)._options] == ['r9700-radiance-rocm-10-1']
                 for key, value in [('tp', '1'), ('context', '32768'), ('sessions', '8')]:
                     assert app.query_one(f'#radiance-{key}', Input).value == value
     asyncio.run(check())
@@ -364,7 +364,7 @@ def test_install_user_service_writes_unit_config_and_private_key_then_enables_it
     save_backend_settings('radiance', {'layout': fleet.id, 'apikey': 'env'})
     pushed = []
     command = ['podman', 'run', '--rm', '-it', '--init', '--name', 'radiance-cockpit-service',
-               '-e', 'RADIANCE_API_KEY', '--entrypoint', 'radiance', 'docker.io/stilldeadcode/radiance:2.5.0',
+               '-e', 'RADIANCE_API_KEY', '--entrypoint', 'radiance', 'docker.io/kyuz0/amd-r9700-toolboxes:radiance-rocm-10.1',
                '--config', '/etc/radiance/radiance.yaml']
     class TestApp(App):
         active_platform_id = 'r9700'
