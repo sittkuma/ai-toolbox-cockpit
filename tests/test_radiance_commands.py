@@ -309,7 +309,8 @@ IQ8R_ID = 'radiance-qwen38-27b-iq8r-dflash-c127a341'
 QWEN4_ID = 'radiance-qwen4-35b-a3b-iq8r-df2-7e3f4bfd'
 GLIMMER_ID = 'radiance-muse-glimmer-1-5-30b-iq8r-dc1fe61c'
 GLIMMER_FLEET = 'r9700-glimmer-minicpm-retrieval'
-QWEN4_FLEET = 'r9700-qwen4-minicpm-retrieval'
+SWIFT_ID = 'radiance-swift-qwen4-35b-a3b-iq8r-df2-292e5e6c'
+QWEN4_FLEET = 'r9700-swift-qwen4-minicpm-retrieval'
 
 
 def _fleet(fleet_id):
@@ -559,8 +560,8 @@ memory:
 scheduler:
   load-timeout: 600s
 models:
-  qwen4-35b-a3b:
-    model: /models/qwen4-35b-a3b-iq8r-df2.rad
+  swift-qwen4-35b-a3b:
+    model: /models/swift-qwen4-35b-a3b-iq8r-v4-df2.rad
     tp: 2
     pin: true
     priority: 10
@@ -614,8 +615,9 @@ def test_fleet_keeps_qwen4_pinned_and_gives_every_model_one_priority():
     fleet = _fleet(QWEN4_FLEET)
     assert fleet.toolbox_ids == ('r9700-radiance-rocm-10-1',)
     members = {member.model_id: member for member in fleet.members}
-    assert members[QWEN4_ID].pin and members[QWEN4_ID].sessions == 2 and members[QWEN4_ID].context_size == 524288
-    assert members[QWEN4_ID].sessions_label == '35B concurrent requests'
+    assert members[SWIFT_ID].pin and members[SWIFT_ID].sessions == 2 and members[SWIFT_ID].context_size == 524288
+    assert members[SWIFT_ID].sessions_label == '35B concurrent requests'
+    assert QWEN4_ID not in members
     assert IQ8R_ID not in members
     on_demand = [members[key] for key in (MINICPM_ID, EMBED_ID, RERANK_ID)]
     assert not any(member.pin for member in on_demand)
@@ -630,7 +632,7 @@ def test_fleet_launch_mounts_every_model_and_generates_the_fleet_config(tmp_path
     from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_launch
     fleet = _fleet(QWEN4_FLEET)
     models, paths = {}, {}
-    for model_id in (QWEN4_ID, MINICPM_ID):
+    for model_id in (SWIFT_ID, MINICPM_ID):
         model, target = _rad(tmp_path, model_id)
         models[model_id], paths[model_id] = model, target
     for model_id in (EMBED_ID, RERANK_ID):
@@ -659,14 +661,14 @@ def test_fleet_context_overrides_above_defaults_reach_config_unchanged(context):
     from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_config
     fleet = _fleet(QWEN4_FLEET)
     config = build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
-                                api_key_env=None, context_sizes={QWEN4_ID: context, EMBED_ID: context + 1})
-    section = config.split('  qwen4-35b-a3b:\n', 1)[1].split('  minicpm5-2b:\n', 1)[0]
+                                api_key_env=None, context_sizes={SWIFT_ID: context, EMBED_ID: context + 1})
+    section = config.split('  swift-qwen4-35b-a3b:\n', 1)[1].split('  minicpm5-2b:\n', 1)[0]
     assert f'    max-model-len: {context}\n' in section
     assert f'    max-model-len: {context + 1}\n' in config.split('  qwen3-embedding-4b:\n', 1)[1]
     for bad in (0, -1, True, '1000'):
         with pytest.raises(ValueError, match='Context'):
             build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
-                               api_key_env=None, context_sizes={QWEN4_ID: bad})
+                               api_key_env=None, context_sizes={SWIFT_ID: bad})
 
 
 @pytest.mark.parametrize('requests', [1, 2, 8])
@@ -676,8 +678,8 @@ def test_fleet_concurrent_request_overrides_reach_config(requests):
     from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_config
     fleet = _fleet(QWEN4_FLEET)
     config = build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
-                                api_key_env=None, sessions={QWEN4_ID: requests})
-    section = config.split('  qwen4-35b-a3b:\n', 1)[1].split('  minicpm5-2b:\n', 1)[0]
+                                api_key_env=None, sessions={SWIFT_ID: requests})
+    section = config.split('  swift-qwen4-35b-a3b:\n', 1)[1].split('  minicpm5-2b:\n', 1)[0]
     assert f'    max-num-seqs: {requests}\n' in section
 
 
@@ -689,15 +691,15 @@ def test_fleet_concurrent_requests_stay_within_the_profile(requests):
     fleet = _fleet(QWEN4_FLEET)
     with pytest.raises(ValueError, match='concurrent requests'):
         build_fleet_config(fleet=fleet, models={model.id: model for model in load_models()}, port=18890,
-                           api_key_env=None, sessions={QWEN4_ID: requests})
+                           api_key_env=None, sessions={SWIFT_ID: requests})
 
 
 @pytest.mark.parametrize('change', [
     dict(members=[]), dict(toolbox_ids=[]), dict(id='Bad ID'),
-    dict(members=[dict(model_id=QWEN4_ID, profile='tp2-low-ram', tensor_parallel=2, priority=1)]),
+    dict(members=[dict(model_id=SWIFT_ID, profile='tp2-low-ram', tensor_parallel=2, priority=1)]),
     dict(members=[dict(model_id='missing', tensor_parallel=1, pin=True)]),
-    dict(members=[dict(model_id=QWEN4_ID, profile='tp2-low-ram', tensor_parallel=2, pin=True, idle_unload='15m')]),
-    dict(members=[dict(model_id=QWEN4_ID, profile='tp2-low-ram', tensor_parallel=2, pin=True, cards=[0])]),
+    dict(members=[dict(model_id=SWIFT_ID, profile='tp2-low-ram', tensor_parallel=2, pin=True, idle_unload='15m')]),
+    dict(members=[dict(model_id=SWIFT_ID, profile='tp2-low-ram', tensor_parallel=2, pin=True, cards=[0])]),
     dict(members=[dict(model_id=EMBED_ID, profile='tp1', tensor_parallel=1, pin=True, idle_unload='soon')]),
 ])
 def test_fleet_records_validate(change):
@@ -796,7 +798,7 @@ def test_both_fleets_share_the_on_request_models_and_differ_in_the_pinned_one():
     old, new = _fleet(GLIMMER_FLEET), _fleet(QWEN4_FLEET)
     assert old.toolbox_ids == new.toolbox_ids == ('r9700-radiance-rocm-10-1',)
     assert [member.model_id for member in old.members][0] == GLIMMER_ID
-    assert [member.model_id for member in new.members][0] == QWEN4_ID
+    assert [member.model_id for member in new.members][0] == SWIFT_ID
     assert [member.model_id for member in old.members][1:] == [member.model_id for member in new.members][1:]
     config = build_fleet_config(fleet=old, models={model.id: model for model in load_models()}, port=18890,
                                 api_key_env='RADIANCE_API_KEY')
@@ -889,3 +891,14 @@ models:
                                  platform_id='r9700', model=model, model_path=target, context_size=1048577,
                                  speculation='dflash2', config_file=tmp_path / 'radiance.yaml', shell_available=False)
     assert '    max-model-len: 1048577\n' in larger.config
+
+
+def test_swift_qwen4_record_reuses_the_low_host_ram_profile():
+    from ai_toolbox_cockpit.backends.radiance.model_manager import get_model
+    swift, stock = get_model(SWIFT_ID), get_model(QWEN4_ID)
+    assert (swift.repo, swift.revision, swift.filename, swift.size_bytes) == (
+        'davetha/Swift-Qwen4-35B-A3B-Radiance-IQ8R-V4-DFlash2', '292e5e6cc7f5561f85ebaec0073bf150328f2164',
+        'swift-qwen4-35b-a3b-iq8r-v4-df2.rad', 58201735168)
+    assert swift.directory != stock.directory and swift.config_name == 'swift-qwen4-35b-a3b'
+    assert swift.serving_profiles == stock.serving_profiles
+    assert (swift.speculation, swift.draft_tokens, swift.toolbox_ids) == ('dflash2', 'auto', ('r9700-radiance-rocm-10-1',))

@@ -254,7 +254,7 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
     from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
     from ai_toolbox_cockpit.backends.radiance.server import SINGLE_MODEL_ROWS, radiance_config_file
     from ai_toolbox_cockpit.backends.radiance.server_runner import RadianceLaunch
-    fleet = next(item for item in load_fleets() if item.id == 'r9700-qwen4-minicpm-retrieval')
+    fleet = next(item for item in load_fleets() if item.id == 'r9700-swift-qwen4-minicpm-retrieval')
     save_backend_settings('radiance', {'model': 'radiance-qwen38-27b-iq8r-dflash-c127a341'})
     pushed = []
     class TestApp(App):
@@ -274,14 +274,14 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
                 layout = app.query_one('#radiance-layout', SearchableSelect)
                 assert layout.value == 'single'
                 assert [value for _, value in layout._options] == [
-                    'single', 'r9700-glimmer-minicpm-retrieval', 'r9700-qwen4-minicpm-retrieval']
+                    'single', 'r9700-glimmer-minicpm-retrieval', 'r9700-swift-qwen4-minicpm-retrieval']
                 assert app.query_one('#radiance-model-row').display
                 layout.value = fleet.id
                 await pilot.pause()
                 assert all(not app.query_one(selector).display for selector in SINGLE_MODEL_ROWS)
                 assert app.query_one('#radiance-apikey-row').display
                 summary = str(app.query_one('#radiance-fleet-summary', Static).render())
-                assert 'qwen4-35b-a3b' in summary and 'always loaded' in summary
+                assert 'swift-qwen4-35b-a3b' in summary and 'always loaded' in summary
                 assert 'qwen3-reranker-4b' in summary and 'GPU 1' in summary
                 image = app.query_one('#radiance-image', SearchableSelect)
                 assert [value for _, value in image._options] == ['r9700-radiance-rocm-10-1']
@@ -298,9 +298,9 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
                 app.push_screen = lambda screen, callback=None: pushed.append((screen, callback))
                 panel.start()
                 kwargs = build.call_args.kwargs
-                assert kwargs['context_sizes']['radiance-qwen4-35b-a3b-iq8r-df2-7e3f4bfd'] == 1000001
+                assert kwargs['context_sizes']['radiance-swift-qwen4-35b-a3b-iq8r-df2-292e5e6c'] == 1000001
                 assert kwargs['context_sizes']['radiance-qwen3-reranker-4b-22e68366'] == 32768
-                assert kwargs['sessions'] == {'radiance-qwen4-35b-a3b-iq8r-df2-7e3f4bfd': 1}
+                assert kwargs['sessions'] == {'radiance-swift-qwen4-35b-a3b-iq8r-df2-292e5e6c': 1}
                 assert kwargs['fleet'].id == fleet.id
                 assert kwargs['image'] == 'docker.io/stilldeadcode/radiance:2.11.0'
                 assert kwargs['config_file'] == radiance_config_file()
@@ -361,7 +361,7 @@ def test_install_user_service_writes_unit_config_and_private_key_then_enables_it
     from ai_toolbox_cockpit.backends.radiance.server import (service_config_file, service_env_file,
                                                              service_unit_file)
     from ai_toolbox_cockpit.backends.radiance.server_runner import RadianceLaunch
-    fleet = next(item for item in load_fleets() if item.id == 'r9700-qwen4-minicpm-retrieval')
+    fleet = next(item for item in load_fleets() if item.id == 'r9700-swift-qwen4-minicpm-retrieval')
     save_backend_settings('radiance', {'layout': fleet.id, 'apikey': 'env'})
     pushed = []
     command = ['podman', 'run', '--rm', '-it', '--init', '--name', 'radiance-cockpit-service',

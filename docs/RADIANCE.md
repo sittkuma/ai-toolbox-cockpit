@@ -4,21 +4,23 @@ Select **AMD Radeon AI PRO R9700 → Radiance** in Toolboxes and download or upd
 
 ## Model
 
-Seven models are available:
+Eight models are available:
 
 - **Qwen3.8-Flash-Next IQR-V4** on four R9700 GPUs, with exact inter-GPU transport, i8 KV cache and native MTP speculative decoding.
 - **Qwen4-35B-A3B IQ8R** on two R9700 GPUs, with i8 KV cache and DFlash2 speculative decoding. See [Qwen4-35B-A3B IQ8R on two R9700s](#qwen4-35b-a3b-iq8r-on-two-r9700s).
+- **Swift-Qwen4-35B-A3B IQ8R**, a Qwen4-35B-A3B fine-tune that spends fewer thinking tokens, with the same two-GPU profile. See [Swift-Qwen4-35B-A3B IQ8R on two R9700s](#swift-qwen4-35b-a3b-iq8r-on-two-r9700s).
 - **Qwen3.8-27B IQ8R** on two R9700 GPUs, with i8 KV cache and DFlash2 speculative decoding. See [Qwen3.8-27B IQ8R on two R9700s](#qwen38-27b-iq8r-on-two-r9700s).
 - **MiniCPM5-2B IQ8R** on two R9700 GPUs, with i8 KV cache and DSpark speculative decoding. See [MiniCPM5-2B IQ8R on two R9700s](#minicpm5-2b-iq8r-on-two-r9700s).
 - **Qwen3-Embedding-4B** and **Qwen3-Reranker-4B** on one R9700 GPU each. See [Qwen3 embedder and reranker](#qwen3-embedder-and-reranker).
 - **Muse Glimmer 1.5 30B IQ8R** on two R9700 GPUs, with i8 KV cache, DFlash2 speculative decoding and image input. See [Muse Glimmer 1.5 30B IQ8R on two R9700s](#muse-glimmer-15-30b-iq8r-on-two-r9700s).
 
-Server Mode can also run several of these models in one Radiance process. **Served models** offers two fleets that differ only in the always-loaded chat model: [Muse Glimmer 1.5](#fleet-muse-glimmer-15-minicpm5-2b-embedder-and-reranker) or [Qwen4-35B-A3B](#fleet-qwen4-35b-a3b-minicpm5-2b-embedder-and-reranker).
+Server Mode can also run several of these models in one Radiance process. **Served models** offers two fleets that differ only in the always-loaded chat model: [Muse Glimmer 1.5](#fleet-muse-glimmer-15-minicpm5-2b-embedder-and-reranker) or [Swift-Qwen4-35B-A3B](#fleet-swift-qwen4-35b-a3b-minicpm5-2b-embedder-and-reranker).
 
 | Artifact | Download | Pinned revision |
 | --- | ---: | --- |
 | [qwen3.8-next-flash-iqr-v4.rad](https://huggingface.co/StillDeadcode/qwen3.8-next-flash-iqr-v4) | 121,678,372,864 bytes | `679c943216e5a33da5f458b5da378586219e874b` |
 | [qwen4-35b-a3b-iq8r-df2.rad](https://huggingface.co/StillDeadcode/qwen4-35b-a3b-iq8r-rtn) | 58,201,735,168 bytes | `7e3f4bfd8a54687af4be6066ee30508b51b7e84b` |
+| [swift-qwen4-35b-a3b-iq8r-v4-df2.rad](https://huggingface.co/davetha/Swift-Qwen4-35B-A3B-Radiance-IQ8R-V4-DFlash2) | 58,201,735,168 bytes | `292e5e6cc7f5561f85ebaec0073bf150328f2164` |
 | [qwen3.8-27b-iq8r-dflash.rad](https://huggingface.co/StillDeadcode/qwen3.8-27b-iq8r-dflash) | 30,876,340,224 bytes | `c127a34140e4cbc5c7c1a1925810f323b3f10920` |
 | [minicpm5-2b-iq8r.rad](https://huggingface.co/StillDeadcode/minicpm5-2b-iq8r) | 3,267,162,112 bytes | `5fdbcc99560829da68659bf4fa6cbf1f356ccfc1` |
 | [Qwen3-Embedding-4B](https://huggingface.co/Qwen/Qwen3-Embedding-4B) checkpoint, 14 files | 8,059,521,975 bytes | `5cf2132abc99cad020ac570b19d031efec650f2b` |
@@ -179,6 +181,12 @@ Only 10 of the 40 layers keep a full-attention KV cache, with two KV heads. Esti
 
 The API model ID is `qwen4-35b-a3b`.
 
+## Swift-Qwen4-35B-A3B IQ8R on two R9700s
+
+[davetha's Swift-Qwen4-35B-A3B IQ8R-V4 + DFlash2 container](https://huggingface.co/davetha/Swift-Qwen4-35B-A3B-Radiance-IQ8R-V4-DFlash2/blob/292e5e6cc7f5561f85ebaec0073bf150328f2164/README.md) converts [UkisAI's Swift-Qwen4-35B-A3B](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/blob/1b5a2e9eaf9d57d36a89038e9dfcf17cf603e10f/README.md), a fine-tune of Qwen4-35B-A3B trained to spend fewer thinking tokens. UkisAI reports 26–48% fewer mean thinking tokens across its benchmarks, with equal or higher scores on most of them; these are the model owner's measurements. Only attention and delta-net projections and the MTP head differ from stock Qwen4-35B-A3B; experts, n-gram table, embeddings, tokenizer and chat template are unchanged. The container uses RadixArk's DFlash2 drafter, trained on stock Qwen4-35B-A3B.
+
+In Models and Server Mode this entry is **Swift-Qwen4-35B-A3B IQ8R · R9700 low host RAM**. The file has the same size and layout as the stock Qwen4-35B-A3B IQ8R file, and the entry uses the same two-GPU low host RAM profile: 524,288 tokens, two concurrent requests, n-gram table read from disk, embeddings and vision tower in GPU memory and 32 checkpoint slots. The publisher tested it on two R9700s with Radiance 2.6.0, including a 73K-token needle; the 524,288-token default has not been tested. The API model ID is `swift-qwen4-35b-a3b`.
+
 ## Muse Glimmer 1.5 30B IQ8R on two R9700s
 
 [Danielkgr's Muse Glimmer 1.5 30B IQ8R container](https://huggingface.co/Danielkgr/Muse-Glimmer-1.5-30B-IQ8R-Radiance/blob/dc1fe61cf34d65a9d997602ff489d0d9d219d5a1/README.md) is an independent conversion of Meta's [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/tree/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa) with the [DFlash2 assistant](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant/tree/f8417c127ef82fd30337acd210ea2a89c9f9f65c), the tokenizer and the BF16 vision tower in one file. The publisher tested it on Radiance 2.10.0; the **Radiance** toolbox provides 2.11.0. Check the download against the publisher's `SHA256SUMS` if you want more than the size check.
@@ -306,24 +314,24 @@ watch -n 2 'curl -s http://127.0.0.1:18890/admin/fleet -H "Authorization: Bearer
 watch -n 2 rocm-smi --showmeminfo vram
 ```
 
-## Fleet: Qwen4-35B-A3B, MiniCPM5-2B, embedder and reranker
+## Fleet: Swift-Qwen4-35B-A3B, MiniCPM5-2B, embedder and reranker
 
-This fleet is the [Muse Glimmer 1.5 fleet](#fleet-muse-glimmer-15-minicpm5-2b-embedder-and-reranker) with Qwen4-35B-A3B as the always-loaded model. In Server Mode, set **Served models** to **Qwen4-35B-A3B + MiniCPM5-2B + Qwen3 embedder and reranker**. Download all four models in Models first. The fleet uses the **Radiance** toolbox; Radiance routes each request by its `model` field on one API port.
+This fleet is the [Muse Glimmer 1.5 fleet](#fleet-muse-glimmer-15-minicpm5-2b-embedder-and-reranker) with Swift-Qwen4-35B-A3B as the always-loaded model. In Server Mode, set **Served models** to **Swift-Qwen4-35B-A3B + MiniCPM5-2B + Qwen3 embedder and reranker**. Download all four models in Models first. The fleet uses the **Radiance** toolbox; Radiance routes each request by its `model` field on one API port.
 
 | Model | GPUs | Loading | Context tokens | Concurrent requests |
 | --- | --- | --- | ---: | ---: |
-| `qwen4-35b-a3b` | 0 + 1 | Always loaded (`pin: true`) | 524,288 | 2 |
+| `swift-qwen4-35b-a3b` | 0 + 1 | Always loaded (`pin: true`) | 524,288 | 2 |
 | `minicpm5-2b` | 0 + 1 | On request; unloads after 15 minutes idle | 32,768 | 2 |
 | `qwen3-embedding-4b` | 0 | On request; unloads after 15 minutes idle | 32,768 | 8 |
 | `qwen3-reranker-4b` | 1 | On request; unloads after 15 minutes idle | 32,768 | 8 |
 
-The **Qwen4-35B context**, **MiniCPM5-2B context**, **Embedder context** and **Reranker context** fields start at these values. Cockpit saves your entries and passes larger values to Radiance unchanged. **35B concurrent requests** sets the Qwen4-35B-A3B request limit (1–16).
+The **Swift Qwen4 context**, **MiniCPM5-2B context**, **Embedder context** and **Reranker context** fields start at these values. Cockpit saves your entries and passes larger values to Radiance unchanged. **35B concurrent requests** sets the Swift-Qwen4-35B-A3B request limit (1–16).
 
 Pinned models load before Radiance accepts requests and are never evicted, whatever their priority. All four models share one priority. When a load needs GPU memory, Radiance first takes back flexible cache from models of equal or lower priority, then unloads idle models of equal or lower priority. A request for the embedder or reranker can therefore unload MiniCPM5-2B from both GPUs and load the embedder on GPU 0 and the reranker on GPU 1; a MiniCPM5-2B request can unload them in turn. Unloaded models are not kept in host RAM (`park: {ram: never}`), so loading one again reads it from disk.
 
-Qwen4-35B-A3B is guaranteed the cache for one 512K sequence. The second request's cache is flexible: Radiance grows it into free GPU memory and gives back its unused part, and its cached prompt prefixes, when another model loads. Running Qwen4-35B-A3B requests are not interrupted, so with two long requests in progress a retrieval model may wait for room, up to the 600-second load timeout. Set **35B concurrent requests** to 1 to keep that memory free.
+Swift-Qwen4-35B-A3B is guaranteed the cache for one 512K sequence. The second request's cache is flexible: Radiance grows it into free GPU memory and gives back its unused part, and its cached prompt prefixes, when another model loads. Running Swift-Qwen4-35B-A3B requests are not interrupted, so with two long requests in progress a retrieval model may wait for room, up to the 600-second load timeout. Set **35B concurrent requests** to 1 to keep that memory free.
 
-Estimated GPU memory per card, from the model configurations rather than measurements: Qwen4-35B-A3B uses about 21.5 GiB with one full 512K sequence and about 24 GiB with two; each 4B retrieval model about 8.5 GiB; MiniCPM5-2B at 32K about 2.5 GiB. One full-length request and a retrieval model fit on a card together; two full-length requests and a retrieval model do not, so the second request's cache is given back while a retrieval model is loaded. Shorter requests use correspondingly less cache.
+Estimated GPU memory per card, from the model configurations rather than measurements: Swift-Qwen4-35B-A3B uses about 21.5 GiB with one full 512K sequence and about 24 GiB with two; each 4B retrieval model about 8.5 GiB; MiniCPM5-2B at 32K about 2.5 GiB. One full-length request and a retrieval model fit on a card together; two full-length requests and a retrieval model do not, so the second request's cache is given back while a retrieval model is loaded. Shorter requests use correspondingly less cache.
 
 Generated configuration:
 
@@ -337,8 +345,8 @@ memory:
 scheduler:
   load-timeout: 600s
 models:
-  qwen4-35b-a3b:
-    model: /models/qwen4-35b-a3b-iq8r-df2.rad
+  swift-qwen4-35b-a3b:
+    model: /models/swift-qwen4-35b-a3b-iq8r-v4-df2.rad
     tp: 2
     pin: true
     priority: 10
@@ -394,7 +402,7 @@ podman run --rm -it --init --name radiance-server \
   --device /dev/kfd --device /dev/dri --group-add keep-groups \
   --security-opt seccomp=unconfined --security-opt label=disable --userns=keep-id \
   -p 127.0.0.1:18890:18890 \
-  -v "$M/qwen4-35b-a3b-iq8r-df2-7e3f4bfd/qwen4-35b-a3b-iq8r-df2.rad:/models/qwen4-35b-a3b-iq8r-df2.rad:ro" \
+  -v "$M/swift-qwen4-35b-a3b-iq8r-df2-292e5e6c/swift-qwen4-35b-a3b-iq8r-v4-df2.rad:/models/swift-qwen4-35b-a3b-iq8r-v4-df2.rad:ro" \
   -v "$M/minicpm5-2b-iq8r-5fdbcc99/minicpm5-2b-iq8r.rad:/models/minicpm5-2b-iq8r.rad:ro" \
   -v "$M/qwen3-embedding-4b-5cf2132a:/models/qwen3-embedding-4b-5cf2132a:ro" \
   -v "$M/qwen3-reranker-4b-22e68366:/models/qwen3-reranker-4b-22e68366:ro" \
@@ -406,7 +414,7 @@ podman run --rm -it --init --name radiance-server \
 
 `GET /admin/fleet` shows which models are loaded. The fleet keys follow Radiance's [multi-model documentation](https://codeberg.org/StillDeadcode/radiance/src/tag/v2.5.0/docs/MULTIMODEL.md) and configuration parser. This combination has not been tested by Cockpit.
 
-To see how two Qwen4-35B-A3B requests share the GPUs with the other models, watch the card ledger and GPU memory while sending requests:
+To see how two Swift-Qwen4 requests share the GPUs with the other models, watch the card ledger and GPU memory while sending requests:
 
 ```bash
 watch -n 2 'curl -s http://127.0.0.1:18890/admin/fleet -H "Authorization: Bearer $RADIANCE_API_KEY" | jq .'

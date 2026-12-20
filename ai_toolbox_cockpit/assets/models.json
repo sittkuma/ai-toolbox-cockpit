@@ -6456,6 +6456,48 @@
           ]
         },
         {
+          "id": "radiance-swift-qwen4-35b-a3b-iq8r-df2-292e5e6c",
+          "name": "Swift-Qwen4-35B-A3B IQ8R \u00b7 R9700 low host RAM",
+          "repo": "davetha/Swift-Qwen4-35B-A3B-Radiance-IQ8R-V4-DFlash2",
+          "revision": "292e5e6cc7f5561f85ebaec0073bf150328f2164",
+          "directory": "swift-qwen4-35b-a3b-iq8r-df2-292e5e6c",
+          "filename": "swift-qwen4-35b-a3b-iq8r-v4-df2.rad",
+          "size_bytes": 58201735168,
+          "family": "qwen4",
+          "speculation": "dflash2",
+          "draft_tokens": "auto",
+          "context_size": 1048576,
+          "tensor_parallel": 2,
+          "vision": true,
+          "recommended": false,
+          "ngram_placement": "disk",
+          "max_sessions": 16,
+          "default_profile": "tp2-low-ram",
+          "toolbox_ids": [
+            "r9700-radiance-rocm-10-1"
+          ],
+          "config_format": "native-yaml",
+          "kv_cache_dtype": "i8",
+          "served_model_name": "swift-qwen4-35b-a3b",
+          "serving_profiles": [
+            {
+              "id": "tp2-low-ram",
+              "name": "2 R9700 GPUs \u00b7 512K \u00b7 low host RAM",
+              "tensor_parallel": 2,
+              "max_sessions": 16,
+              "default_sessions": 2,
+              "context_size": 524288,
+              "checkpoint_slots": 32,
+              "ngram_placement": "disk",
+              "embedding_placement": "vram",
+              "vision_tower_placement": "vram",
+              "gpu_headroom_mib": 160,
+              "load_timeout_s": 600,
+              "description": "N-gram table read from disk; embeddings and vision tower in GPU memory to minimise host RAM. int8 KV cache."
+            }
+          ]
+        },
+        {
           "id": "radiance-qwen38-27b-iq8r-dflash-c127a341",
           "name": "Qwen3.8-27B IQ8R",
           "repo": "StillDeadcode/qwen3.8-27b-iq8r-dflash",
@@ -6833,9 +6875,9 @@
             ]
           },
           {
-            "id": "r9700-qwen4-minicpm-retrieval",
-            "name": "Qwen4-35B-A3B + MiniCPM5-2B + Qwen3 embedder and reranker",
-            "description": "Qwen4-35B-A3B stays loaded on both GPUs. MiniCPM5-2B, the embedder and the reranker load on request and unload after 15 minutes idle. All four share one priority, so a load can take back unused Qwen4-35B-A3B cache.",
+            "id": "r9700-swift-qwen4-minicpm-retrieval",
+            "name": "Swift-Qwen4-35B-A3B + MiniCPM5-2B + Qwen3 embedder and reranker",
+            "description": "Swift-Qwen4-35B-A3B stays loaded on both GPUs. MiniCPM5-2B, the embedder and the reranker load on request and unload after 15 minutes idle. All four share one priority, so a load can take back unused Swift-Qwen4 cache.",
             "toolbox_ids": [
               "r9700-radiance-rocm-10-1"
             ],
@@ -6843,14 +6885,14 @@
             "load_timeout_s": 600,
             "members": [
               {
-                "model_id": "radiance-qwen4-35b-a3b-iq8r-df2-7e3f4bfd",
+                "model_id": "radiance-swift-qwen4-35b-a3b-iq8r-df2-292e5e6c",
                 "profile": "tp2-low-ram",
                 "tensor_parallel": 2,
                 "pin": true,
                 "priority": 10,
                 "sessions": 2,
                 "context_size": 524288,
-                "label": "Qwen4-35B context",
+                "label": "Swift Qwen4 context",
                 "sessions_label": "35B concurrent requests"
               },
               {
