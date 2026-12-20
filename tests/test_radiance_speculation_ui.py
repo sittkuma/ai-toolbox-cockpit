@@ -274,7 +274,7 @@ def test_fleet_layout_hides_single_model_controls_and_starts_the_fleet(tmp_path)
                 layout = app.query_one('#radiance-layout', SearchableSelect)
                 assert layout.value == 'single'
                 assert [value for _, value in layout._options] == [
-                    'single', 'r9700-qwen27-minicpm-retrieval', 'r9700-qwen4-minicpm-retrieval']
+                    'single', 'r9700-glimmer-minicpm-retrieval', 'r9700-qwen4-minicpm-retrieval']
                 assert app.query_one('#radiance-model-row').display
                 layout.value = fleet.id
                 await pilot.pause()

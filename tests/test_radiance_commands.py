@@ -307,7 +307,8 @@ def test_explicit_default_profile_preserves_measured_slot_allocation(launch, rad
 
 IQ8R_ID = 'radiance-qwen38-27b-iq8r-dflash-c127a341'
 QWEN4_ID = 'radiance-qwen4-35b-a3b-iq8r-df2-7e3f4bfd'
-QWEN27_FLEET = 'r9700-qwen27-minicpm-retrieval'
+GLIMMER_ID = 'radiance-muse-glimmer-1-5-30b-iq8r-dc1fe61c'
+GLIMMER_FLEET = 'r9700-glimmer-minicpm-retrieval'
 QWEN4_FLEET = 'r9700-qwen4-minicpm-retrieval'
 
 
@@ -787,31 +788,32 @@ def test_qwen4_low_ram_record_is_pinned_and_shares_the_radiance_toolbox():
             profile.vision_tower_placement) == ('disk', 32, 'vram', 'vram')
 
 
-def test_both_fleets_are_offered_with_the_27b_fleet_unchanged():
+def test_both_fleets_share_the_on_request_models_and_differ_in_the_pinned_one():
     from ai_toolbox_cockpit.backends.radiance.fleet import load_fleets
     from ai_toolbox_cockpit.backends.radiance.model_manager import load_models
     from ai_toolbox_cockpit.backends.radiance.server_runner import build_fleet_config
-    assert [fleet.id for fleet in load_fleets()] == [QWEN27_FLEET, QWEN4_FLEET]
-    old, new = _fleet(QWEN27_FLEET), _fleet(QWEN4_FLEET)
+    assert [fleet.id for fleet in load_fleets()] == [GLIMMER_FLEET, QWEN4_FLEET]
+    old, new = _fleet(GLIMMER_FLEET), _fleet(QWEN4_FLEET)
     assert old.toolbox_ids == new.toolbox_ids == ('r9700-radiance-rocm-10-1',)
-    assert [member.model_id for member in old.members][0] == IQ8R_ID
+    assert [member.model_id for member in old.members][0] == GLIMMER_ID
     assert [member.model_id for member in new.members][0] == QWEN4_ID
     assert [member.model_id for member in old.members][1:] == [member.model_id for member in new.members][1:]
     config = build_fleet_config(fleet=old, models={model.id: model for model in load_models()}, port=18890,
                                 api_key_env='RADIANCE_API_KEY')
     head, rest = config.split('  minicpm5-2b:\n', 1)
     assert head.endswith("""models:
-  qwen3.8-27b:
-    model: /models/qwen3.8-27b-iq8r-dflash.rad
+  muse-glimmer-1.5-30b:
+    model: /models/Muse-Glimmer-1.5-30B-IQ8R.rad
     tp: 2
     pin: true
     priority: 10
     max-num-seqs: 2
-    max-model-len: 256000
+    max-model-len: 1048576
     kv-cache-dtype: i8
-    embedding-placement: vram
-    vision-tower-placement: vram
+    checkpoint-slots: 32
+    prefix-cache-mib: 4096
     max-num-batched-tokens: 2048
+    num-speculative-tokens: 15
 """)
     assert '  minicpm5-2b:\n' + rest == '  minicpm5-2b:\n' + FLEET_CONFIG.split('  minicpm5-2b:\n', 1)[1]
 
@@ -848,8 +850,6 @@ def test_shell_less_image_refuses_plain_command_line_models(launch):
     with pytest.raises(ValueError, match='supports this model'):
         build_server_cmd(**launch, shell_available=False)
 
-
-GLIMMER_ID = 'radiance-muse-glimmer-1-5-30b-iq8r-dc1fe61c'
 
 
 def test_muse_glimmer_record_follows_the_publishers_two_gpu_test(tmp_path):

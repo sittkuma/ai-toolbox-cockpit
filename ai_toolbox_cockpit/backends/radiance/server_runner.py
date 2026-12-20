@@ -162,6 +162,8 @@ def build_fleet_config(*, fleet: RadianceFleet, models: dict[str, RadianceModel]
         if not member.pin:
             # Unload instead of parking weights in host RAM.
             served['park'] = {'ram': 'never'}
+        if model.speculation != 'none' and model.draft_tokens != 'auto':
+            keys['num-speculative-tokens'] = model.draft_tokens
         entries[model.config_name] = {**served, **keys}
     memory = {} if fleet.gpu_headroom_mib is None else {'gpu-headroom-mib': fleet.gpu_headroom_mib}
     scheduler = {}
