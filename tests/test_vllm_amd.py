@@ -24,8 +24,8 @@ def options(**changes):
                                   local_address="192.0.2.10", control_interface="eth0"), **changes)
 
 
-def command(layout, opts):
-    return build_amd_server_cmd(engine="podman", image="localhost/vllm-amd:qualified",
+def command(layout, opts, image="localhost/vllm-amd:qualified"):
+    return build_amd_server_cmd(engine="podman", image=image,
                                 model_directory=Path("/data/checkpoint"), cache_directory=Path("/cache/runtime"),
                                 layout=layout, options=opts)
 
@@ -192,9 +192,32 @@ def test_image_disabled_profile_retains_its_original_cli(layout):
         replace(opts,image_limit=1)
 
 
-def test_deepseek_image_control_keeps_source_default_and_supports_text_only(layout):
+def test_deepseek_image_control_uses_requested_default_and_preserves_overrides(layout):
     opts=options()
-    assert opts.image_limit==32
-    for limit in (32,0,64):
+    assert opts.image_limit==128
+    for limit in (128,0,32,256):
         argv=command(layout,replace(opts,image_limit=limit))
         assert json.loads(argv[argv.index("--limit-mm-per-prompt")+1])=={"image":limit}
+
+
+@pytest.mark.parametrize("role,rank", [("head", 0), ("worker", 1)])
+def test_official_1214_separate_rank_draft(layout, role, rank):
+    from ai_toolbox_cockpit.backends.vllm.amd_profiles import profile_for_model
+    from ai_toolbox_cockpit.backends.vllm.amd_1214 import MODEL
+    from ai_toolbox_cockpit.catalog.loader import load_toolbox_catalog
+
+    profile = profile_for_model(MODEL)
+    box = load_toolbox_catalog().toolboxes["strix-vllm-amd-usb4"]
+    assert MODEL in box.backend_config["supported_model_ids"]
+    opts = AmdNodeOptions(role=role, coordinator="192.0.2.10", local_address=f"192.0.2.{10+rank}",
+                          profile_id=profile["profile_id"], control_interface="eth0", context=2097152)
+    args = command(layout, opts, box.image)
+    assert box.image in args
+    assert args[args.index("--max-model-len")+1] == "2097152"
+    assert "VLLM_STRIX_DS41_REPLAY=2" in args
+    assert "/data/dspark:/models/dspark:ro" in args
+    assert json.loads(args[args.index("--override-generation-config")+1]) == {"temperature": .6, "top_p": .95}
+    assert json.loads(args[args.index("--speculative-config")+1]) == {
+        "method": "dspark", "model": "/models/dspark", "num_speculative_tokens": 4,
+        "enable_adaptive_verification": True}
+    assert args[args.index("--node-rank")+1] == str(rank)

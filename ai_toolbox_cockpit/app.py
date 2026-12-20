@@ -20,6 +20,7 @@ from .updates import (
 )
 from .views import ModelsView, ServersView, ToolboxesView
 from .widgets import ConfirmModal, SearchableSelect, SelectModal
+from .backends.vllm.amd_server import AmdPairControls, AmdLaunchConfirmModal
 
 
 def generate_banner(version: str) -> str:
@@ -391,6 +392,9 @@ class AiToolboxCockpitApp(App):
     VerticalScroll { height: 1fr; }
     """
 
+    # Backend-owned styles must follow the shell's compact global field rules.
+    CSS += AmdPairControls.DEFAULT_CSS + AmdLaunchConfirmModal.DEFAULT_CSS
+
     def __init__(self) -> None:
         super().__init__()
         self.toolbox_catalog = load_toolbox_catalog()
@@ -535,5 +539,19 @@ class AiToolboxCockpitApp(App):
 
     @on(TabbedContent.TabActivated)
     def tab_activated(self, event: TabbedContent.TabActivated) -> None:
+        self.update_server_density()
         if event.pane.id == "tab-models":
             self.query_one("#models-view", ModelsView).refresh_active_panel()
+
+    @on(SearchableSelect.Changed, '#server-backend-select')
+    def server_engine_changed(self) -> None:
+        self.update_server_density()
+
+    def update_server_density(self) -> None:
+        tabs = self.query(TabbedContent)
+        selectors = self.query('#server-backend-select')
+        if not tabs or not selectors:
+            return
+        active = tabs.first().active == 'tab-servers'
+        selected = selectors.first().value
+        self.set_class(active and selected == 'vllm-amd', 'compact-amd-server')

@@ -24,6 +24,7 @@ from ai_toolbox_cockpit.widgets import (
 )
 
 from .model_manager import checkpoint_ready, requires_preparation
+from . import amd_1214
 from .amd_server import AmdPairControls, AmdLaunchConfirmModal, prepare_amd_launch
 from .amd_lifecycle import run_amd_server
 from ai_toolbox_cockpit.settings import config_path
@@ -275,6 +276,8 @@ class VllmServerPanel(BackendServerPanel):
 
     @on(SearchableSelect.Changed, "#vllm-model")
     def model_changed(self, event: SearchableSelect.Changed) -> None:
+        if event.value != event.select.value:
+            return
         self._apply_model_policy(str(event.value))
 
     @on(SearchableSelect.Changed, "#vllm-image")
@@ -380,6 +383,11 @@ class VllmServerPanel(BackendServerPanel):
         return apply_toolbox_policy_overrides(policy, toolbox.backend_config if toolbox else None)
 
     def _apply_model_policy(self, model_id: str) -> None:
+        if self._is_amd():
+            toolbox = self.app.toolbox_catalog.toolboxes[str(self.query_one('#vllm-image', SearchableSelect).value)]
+            if model_id not in toolbox.backend_config.get('supported_model_ids', []):
+                # The image change selects its curated model after queued old events.
+                return
         policy = self._effective_policy(self._policy_by_id.get(model_id, {}))
         speculation = self.query_one("#vllm-speculation", SearchableSelect)
         self.query_one("#vllm-offload-row").display = policy.get("runtime_variant") == "tcclaviger"
@@ -407,6 +415,7 @@ class VllmServerPanel(BackendServerPanel):
         self.query_one("#vllm-seqs", Input).value = str(policy.get("default_max_num_seqs", 1))
         self.query_one("#vllm-allocation-note", Static).update(policy.get("profile_note", "One request at a time for everyday serving."))
         paths = get_backend_settings("vllm").get("artifact_paths", {}).get(model_id, {})
+        paths = amd_1214.local_paths(policy, paths)
         local_directory = str(paths.get("prepared" if requires_preparation(policy) else "source", policy.get("local_directory", "")))
         if local_directory and not policy.get("requires_local_model") and not checkpoint_ready(Path(local_directory).expanduser()):
             local_directory = ""
@@ -445,7 +454,7 @@ class VllmServerPanel(BackendServerPanel):
         self.query_one("#vllm-local-model", Input).placeholder = (
             "Required checkpoint directory for this node" if native else "Optional prepared snapshot; mounted read-only")
         if native:
-            controls.select_model(model_id)
+            controls.select_model(model_id, self.query_one("#vllm-local-model", Input).value)
         for key in ("speculation", "draft", "allocation", "devices", "limits", "network", "caches", "key", "extra"):
             self.query_one("#vllm-standard-" + key).display = not native
         for selector in ("#vllm-allocation-note", "#vllm-device-inventory"):
@@ -458,7 +467,7 @@ class VllmServerPanel(BackendServerPanel):
             custom.value = ""
         self.query_one("#vllm-start", Button).label = "Start vLLM-AMD node" if native else "Start vLLM Server"
         self.query_one("#vllm-server-summary", Static).update(
-            "Launch one API node and one worker using the same coordinator address and control port."
+            "Run Cockpit on both computers: one API node and one worker. Use two USB4 cables plus the existing Ethernet LAN."
             if native else "Launch a curated Hugging Face repository with maintained defaults for tensor parallelism, attention, eager mode, environment, and extra flags.")
 
     def _prepare_amd_start(self, engine: str, toolbox) -> None:
@@ -479,9 +488,12 @@ class VllmServerPanel(BackendServerPanel):
         method = {"dspark": "DSpark", "mtp": "MTP"}.get(options.speculation)
         mode = f"{method} ({options.draft_tokens} draft tokens)" if method else "Disabled"
         summary = (f"Start {'API node' if options.role == 'head' else 'worker'}?\n"
-                   f"Coordinator {options.coordinator}:{options.master_port}\n"
+                   f"API node LAN address {options.coordinator} · Control port {options.master_port}\n"
+                   f"This computer: {options.local_address} on {options.control_interface}\n"
                    f"Context {options.context} · Concurrent requests {options.concurrent_requests}\n"
-                   f"Speculative decoding: {mode}")
+                   f"Speculative decoding: {mode}\n"
+                   + (f"HTTP API: http://{options.api_host}:{options.api_port}\nStart the worker immediately after this node."
+                      if options.role == 'head' else 'This worker joins the API node and has no HTTP listener.'))
         self.app.push_screen(AmdLaunchConfirmModal(summary, yes_text="Start", copy_text=shlex.join(preview)),
                              self._start_confirmed)
 

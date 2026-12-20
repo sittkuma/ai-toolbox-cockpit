@@ -1,4 +1,4 @@
-"""Finite source-backed serving profiles for the four selected vLLM-AMD models."""
+"""Finite source-backed serving profiles for the selected vLLM-AMD models."""
 from importlib import resources
 import json
 
@@ -11,7 +11,7 @@ def runtime_profile(profile_id: str) -> dict:
 
 
 def profile_for_model(model_id: str) -> dict:
-    for profile_id in ('ds41','glm53reap','qwen38','glm53'):
+    for profile_id in ('ds41','ds411214','glm53reap','qwen38','glm53'):
         profile=runtime_profile(profile_id)
         if profile['model_id']==model_id:return profile
     raise ValueError('Select a curated vLLM-AMD model.')
@@ -21,6 +21,8 @@ def profile_defaults(profile_id: str) -> dict:
     profile=runtime_profile(profile_id);args=profile['args']
     def value(key):return int(args[args.index(key)+1])
     image_limit=json.loads(args[args.index('--limit-mm-per-prompt')+1]).get('image',0) if profile.get('image_input') else None
+    if profile.get('image_input'):
+        image_limit=profile.get('default_image_limit',image_limit)
     return {'image_limit':image_limit,'context':value('--max-model-len'),'concurrent_requests':value('--max-num-seqs'),
             'kv_cache_gib':value('--kv-cache-memory-bytes')/1024**3,
             'speculation':profile['speculation']['method'],
